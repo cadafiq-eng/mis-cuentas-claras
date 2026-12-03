@@ -134,6 +134,8 @@
         .top-menu-row { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
         .hoja.oculta { opacity: 0.6; }
         .tag-oculta { font-size: 0.7rem; background: #888; color: #fff; padding: 2px 6px; border-radius: 4px; margin-left: 6px; font-weight: bold; }
+        .focus-banner { display:flex; gap:8px; align-items:center; justify-content:space-between; background: rgba(232,160,32,0.15); border:1px solid var(--accent); border-radius:10px; padding:8px 10px; margin:6px 0 8px; font-size:0.9rem; font-weight:600; }
+        .focus-banner button { flex:0 0 auto; }
         /* Mis Cuentas Claras: lista de hojas, subcuentas, informes */
         .hoja { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
         .hoja .hoja-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; cursor: pointer; }
@@ -211,17 +213,19 @@
         <div class="top-chips" id="top-menu-chips"></div>
         <div class="top-menu-row">
             <button class="small" id="btn-show-hidden" onclick="toggleShowHidden()" title="Mostrar u ocultar las cuentas ocultas">👁 Mostrar ocultas</button>
+            <button class="small" id="btn-show-all" onclick="exitFocus()" title="Salir del enfoque y mostrar todas las cuentas" style="display:none;">🔍 Mostrar todas</button>
             <span class="muted" style="font-size:0.8rem;">Toca una cuenta para ver sus movimientos, sin recorrer la lista.</span>
         </div>
     </div>
 
     <div class="summary" id="grand-summary" style="display:block">
-        <small style="color:#888;">SALDO TOTAL DE TODAS LAS CUENTAS</small><br>
+        <small id="grand-label" style="color:#888;">SALDO TOTAL DE TODAS LAS CUENTAS</small><br>
         <span id="grand-total" style="font-size:2rem; font-weight:bold;">$0.00</span>
         <div class="muted" id="grand-detail" style="font-size:0.85rem; color:#888;"></div>
     </div>
 
     <h3 style="margin:6px 0 8px;">📒 Hojas (cuentas)</h3>
+    <div id="focus-banner"></div>
     <div id="hojas-list"></div>
 
     <div class="account-bar" id="account-bar"></div>
@@ -408,12 +412,13 @@
         </div>
 
         <div class="help-section">
-            <h4>🔝 Menú superior y cuentas ocultas</h4>
+            <h4>🔝 Menú superior, enfoque y cuentas ocultas</h4>
             <ul>
                 <li>Arriba, fijo al hacer scroll, está el menú de cuentas: elige una cuenta o subcuenta y salta directo a sus movimientos, sin recorrer la lista.</li>
-                <li>Para ocultar una cuenta que no usas, toca <strong>👁 Ocultar</strong> en su tarjeta o en su subcuenta (⚙️ Gestionar subcuentas). No se borra nada: sus movimientos siguen en la nube y en los respaldos.</li>
+                <li><strong>Enfoque:</strong> al elegir una cuenta, la lista y el menú muestran SOLO esa cuenta en uso y, si elegiste una subcuenta, solo esa subcuenta; lo demás queda oculto (sin borrar nada). El saldo total y los informes en ese momento son solo de la cuenta en enfoque. Para volver a ver todas, toca <strong>🔍 Mostrar todas</strong> arriba. Si elegiste la cuenta sin subcuenta, se muestran sus subcuentas para que puedas elegir una.</li>
+                <li>Para ocultar una cuenta que no usas, toca <strong>👁 Ocultar</strong> en su tarjeta o en su subcuenta (⚙️ Gestionar subcuentas). No se borra nada: sus movimientos siguen en la nube y en los respaldos. Es una opción aparte del enfoque.</li>
                 <li>Una cuenta oculta no aparece en el menú ni en la lista, y no suma en el saldo total ni en los informes.</li>
-                <li>Para verla de nuevo, toca <strong>👁 Mostrar ocultas</strong> arriba y luego <strong>👁 Mostrar</strong> en esa cuenta. Nota: lo de ocultar es una preferencia de este dispositivo, no se sincroniza como los movimientos.</li>
+                <li>Para verla de nuevo, toca <strong>👁 Mostrar ocultas</strong> arriba y luego <strong>👁 Mostrar</strong> en esa cuenta. Nota: lo de ocultar y el enfoque son preferencias de este dispositivo, no se sincronizan como los movimientos.</li>
             </ul>
         </div>
 
@@ -530,6 +535,22 @@
     function isHiddenSub(account, sub) { return !!hiddenPrefs[account + '||' + sub]; }
     function visibleAccounts() { return Object.keys(db).filter(n => showHidden || !isHiddenAccount(n)); }
     function visibleSubs(account) { return subsOf(account).filter(s => showHidden || !isHiddenSub(account, s)); }
+
+    // === Modo enfoque (preferencia local, documentada) ===
+    // Al elegir una cuenta/subcuenta, la lista y el menú muestran SOLO
+    // esa cuenta en uso y esa subcuenta en uso; lo demás queda oculto
+    // (sin borrar nada). "Mostrar todas" sale del enfoque y vuelve a
+    // mostrar todas las cuentas. Como el estado "oculta", el enfoque es
+    // local (localStorage, clave miscuentasclaras_focus) y no se sincroniza.
+    // Si se elige la cuenta sin subcuenta (vista consolidada), se muestran
+    // sus subcuentas para poder elegir una.
+    const FOCUS_KEY = 'miscuentasclaras_focus';
+    let focusMode = localStorage.getItem(FOCUS_KEY) === '1';
+    function saveFocusMode() { try { localStorage.setItem(FOCUS_KEY, focusMode ? '1' : '0'); } catch(e) {} }
+    function focusedAccounts() { if (!focusMode || !active || !db[active]) return visibleAccounts(); return visibleAccounts().includes(active) ? [active] : visibleAccounts(); }
+    function focusedSubs(account) { if (!focusMode || account !== active) return visibleSubs(account); if (!activeSub) return visibleSubs(account); return visibleSubs(account).includes(activeSub) ? [activeSub] : visibleSubs(account); }
+    function reportAccounts() { return focusedAccounts(); }
+    function focusLabel() { if (!focusMode || !active) return ''; return activeSub ? active + ' — ' + activeSub : active + ' (consolidado)'; }
     function visibleMovs(account) { if (!db[account]) return []; return (db[account].movimientos || []).filter(m => showHidden || (!isHiddenAccount(account) && (!m.subcuenta || !isHiddenSub(account, m.subcuenta)))); }
     const PAGE_SIZE = 25;
 
@@ -748,6 +769,7 @@
 
     window.onSubSelectChange = function(val) {
         activeSub = val || null; activeMonth = null; currentPage = 1;
+        if (active && activeSub) { focusMode = true; saveFocusMode(); renderTopMenu(); renderHojas(); renderAccounts(); }
         // Mostrar/ocultar botón de renombrar subcuenta activa
         const btnRename = document.getElementById('btn-rename-sub');
         if (btnRename) btnRename.style.display = activeSub ? 'inline-block' : 'none';
@@ -770,8 +792,9 @@
         const btn = document.getElementById('btn-show-hidden');
         if (!sel || !chips) return;
         if (btn) btn.textContent = showHidden ? '🙈 Ocultar las ocultas' : '👁 Mostrar ocultas';
-        const names = Object.keys(db).sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base', numeric: true }));
-        const visible = names.filter(n => showHidden || !isHiddenAccount(n));
+        const btnAll = document.getElementById('btn-show-all');
+        if (btnAll) btnAll.style.display = (focusMode && active) ? 'inline-block' : 'none';
+        const visible = focusedAccounts().sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base', numeric: true }));
         sel.innerHTML = '';
         const optAll = document.createElement('option');
         optAll.value = ''; optAll.textContent = '— Todas las cuentas —';
@@ -783,7 +806,7 @@
             o.value = n; o.textContent = n + ' (consolidado)';
             if (active === n && !activeSub) o.selected = true;
             g.appendChild(o);
-            visibleSubs(n).forEach(sub => {
+            focusedSubs(n).forEach(sub => {
                 const o2 = document.createElement('option');
                 o2.value = n + '||' + sub; o2.textContent = '↳ ' + sub + (isHiddenSub(n, sub) ? ' (oculta)' : '');
                 if (active === n && activeSub === sub) o2.selected = true;
@@ -801,9 +824,14 @@
         });
     }
     window.onTopMenuSelect = function(val) {
-        if (!val) { document.getElementById('hojas-list').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+        if (!val) { exitFocus(); return; }
         const parts = val.split('||');
         selectAccount(parts[0], parts[1] || null);
+    }
+    window.exitFocus = function() {
+        focusMode = false; saveFocusMode();
+        renderTopMenu(); renderHojas(); renderAccounts(); renderSubAccounts(); renderReports();
+        const hl = document.getElementById('hojas-list'); if (hl) hl.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     window.toggleShowHidden = function() {
         showHidden = !showHidden; saveHiddenPrefs();
@@ -835,12 +863,12 @@
         const bar = document.getElementById('account-bar'); bar.innerHTML = '';
         const btnAddSub = document.getElementById('btn-add-sub');
         if (btnAddSub) btnAddSub.style.display = active ? 'inline-block' : 'none';
-        visibleAccounts().forEach(name => {
+        focusedAccounts().forEach(name => {
             const saldo = db[name].movimientos.reduce((a, b) => a + Number(b.importe), 0);
             const btn = document.createElement('button');
             btn.className = `acct-btn ${active === name ? 'active' : ''}`;
             btn.innerHTML = `${name} ($${saldo.toFixed(0)}) <span class="rename-btn" onclick="event.stopPropagation(); renameAccount('${name}')">✏️</span>`;
-            btn.onclick = () => { active = name; activeSub = null; sync(); };
+            btn.onclick = () => { active = name; activeSub = null; focusMode = true; saveFocusMode(); sync(); };
             bar.appendChild(btn);
         });
         renderTopMenu();
@@ -1389,6 +1417,7 @@
     }
     window.selectAccount = function(name, sub) {
         active = name; activeSub = sub || null; activeMonth = null; currentPage = 1;
+        if (name) { focusMode = true; saveFocusMode(); }
         sync();
         document.getElementById('table-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
@@ -1397,14 +1426,18 @@
     window.renderHojas = function() {
         const wrap = document.getElementById('hojas-list');
         if (!wrap) return;
-        const names = visibleAccounts().sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base', numeric: true }));
+        const names = focusedAccounts().sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base', numeric: true }));
         let grand = 0, nSubs = 0, nMovs = 0;
-        names.forEach(n => { grand += saldoReal(visibleMovs(n)); nSubs += visibleSubs(n).length; nMovs += visibleMovs(n).length; });
+        names.forEach(n => { const fm = (focusMode && active === n && activeSub) ? visibleMovs(n).filter(m => m.subcuenta === activeSub) : visibleMovs(n); grand += saldoReal(fm); nSubs += focusedSubs(n).length; nMovs += fm.length; });
+        const fb = document.getElementById('focus-banner');
+        if (fb) fb.innerHTML = (focusMode && active) ? `<span>🔍 Enfoque: ${focusLabel()}</span><button class="small" onclick="exitFocus()">🔍 Mostrar todas</button>` : '';
+        const gl = document.getElementById('grand-label');
+        if (gl) gl.textContent = (focusMode && active) ? 'SALDO EN ENFOQUE' : 'SALDO TOTAL DE TODAS LAS CUENTAS';
         const gt = document.getElementById('grand-total');
         if (gt) gt.textContent = moneyFmt(grand);
         const gd = document.getElementById('grand-detail');
-        if (gd) gd.textContent = names.length ? `${names.length} cuenta(s) · ${nSubs} subcuenta(s) · ${nMovs} movimiento(s)` : 'Sin cuentas todavía — crea la primera con + Nueva Cuenta';
-        if (!names.length) { wrap.innerHTML = Object.keys(db).length ? '<p class="muted">Todas las cuentas están ocultas. Toca <strong>👁 Mostrar ocultas</strong> arriba para verlas de nuevo.</p>' : '<p class="muted">Aún no hay cuentas. Crea una con <strong>+ Nueva Cuenta</strong> y anota su saldo inicial para que cuadre con el banco.</p>'; return; }
+        if (gd) gd.textContent = names.length ? `${names.length} cuenta(s) · ${nSubs} subcuenta(s) · ${nMovs} movimiento(s)` + ((focusMode && active) ? ` · Enfoque: ${focusLabel()}` : '') : 'Sin cuentas todavía — crea la primera con + Nueva Cuenta';
+        if (!names.length) { wrap.innerHTML = Object.keys(db).length ? '<p class="muted">Todas las cuentas están ocultas o fuera del enfoque. Toca <strong>🔍 Mostrar todas</strong> arriba para verlas de nuevo.</p>' : '<p class="muted">Aún no hay cuentas. Crea una con <strong>+ Nueva Cuenta</strong> y anota su saldo inicial para que cuadre con el banco.</p>'; return; }
         wrap.innerHTML = '';
         names.forEach(n => {
             const movs = visibleMovs(n);
@@ -1413,7 +1446,7 @@
             const div = document.createElement('div');
             div.className = 'hoja' + (isHiddenAccount(n) ? ' oculta' : '');
             const escQ = x => String(x).replace(/'/g, "\\'");
-            const subs = visibleSubs(n).map(sub => {
+            const subs = focusedSubs(n).map(sub => {
                 const sm = movs.filter(m => m.subcuenta === sub);
                 return `<div class="sub-hoja" onclick="selectAccount('${escQ(n)}', '${escQ(sub)}')"><span class="hoja-name">↳ ${sub}${isHiddenSub(n, sub) ? '<span class="tag-oculta">Oculta</span>' : ''}</span><span class="hoja-bal">${moneyFmt(saldoReal(sm))}<small>${sm.length} mov</small></span></div><button class="small" style="margin:4px 0 4px 22px;" onclick="event.stopPropagation(); toggleHideSub('${escQ(n)}', '${escQ(sub)}')">${isHiddenSub(n, sub) ? '👁 Mostrar' : '👁 Ocultar'}</button>`;
             }).join('');
@@ -1460,15 +1493,15 @@
         repValue = repType === 'all' ? '' : (repValue || repDefaultValue());
         const cur = sel.value || repScope;
         sel.innerHTML = '<option value="all">Todas las cuentas</option>';
-        visibleAccounts().sort((a, b) => a.localeCompare(b, 'es')).forEach(n => {
+        reportAccounts().sort((a, b) => a.localeCompare(b, 'es')).forEach(n => {
             const o1 = document.createElement('option'); o1.value = n; o1.textContent = n + ' (consolidado)'; sel.appendChild(o1);
-            visibleSubs(n).forEach(sub => { const o2 = document.createElement('option'); o2.value = n + '||' + sub; o2.textContent = n + ' — ' + sub; sel.appendChild(o2); });
+            focusedSubs(n).forEach(sub => { const o2 = document.createElement('option'); o2.value = n + '||' + sub; o2.textContent = n + ' — ' + sub; sel.appendChild(o2); });
         });
         repScope = [...sel.options].some(o => o.value === cur) ? cur : 'all';
         sel.value = repScope;
         document.getElementById('rep-label').textContent = repPeriodLabel();
         let movs = [];
-        if (repScope === 'all') visibleAccounts().forEach(n => movs = movs.concat(visibleMovs(n)));
+        if (repScope === 'all') reportAccounts().forEach(n => movs = movs.concat((focusMode && active === n && activeSub) ? visibleMovs(n).filter(m => m.subcuenta === activeSub) : visibleMovs(n)));
         else if (repScope.includes('||')) { const [a, sub] = repScope.split('||'); movs = (db[a].movimientos || []).filter(m => m.subcuenta === sub); }
         else movs = [...visibleMovs(repScope)];
         let ing = 0, egr = 0, ping = 0, pegr = 0, pingSF = 0, pegrSF = 0, n = 0;
