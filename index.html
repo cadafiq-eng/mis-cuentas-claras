@@ -143,6 +143,9 @@
         .hoja .hoja-bal { text-align: right; font-size: 1rem; font-weight: bold; white-space: nowrap; }
         .hoja .hoja-bal small { display: block; font-weight: normal; color: #888; font-size: 0.8rem; }
         .sub-hoja { margin: 8px 0 4px 22px; border-left: 4px solid #f5d9a0; padding: 8px 10px; background: rgba(245,217,160,0.25); border-radius: 8px; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; cursor: pointer; }
+        .hoja .expand-arrow { font-size: 0.95rem; color: var(--accent); margin-right: 4px; }
+        .hoja-consolidado { margin: 10px 0 4px 22px; padding: 8px 10px; background: rgba(232,160,32,0.12); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.95rem; }
+        .hoja-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
         .sub-hoja .hoja-name { font-size: 1rem; }
         .tag-plan { font-size: 0.7rem; background: #f5d9a0; color: #7a5b12; padding: 2px 6px; border-radius: 4px; margin-right: 5px; font-weight: bold; }
         .tag-inicial { font-size: 0.7rem; background: #dfe9d5; color: #2e6b34; padding: 2px 6px; border-radius: 4px; margin-right: 5px; font-weight: bold; }
@@ -415,7 +418,9 @@
             <h4>🔝 Menú superior, enfoque y cuentas ocultas</h4>
             <ul>
                 <li>Arriba, fijo al hacer scroll, está el menú de cuentas: elige una cuenta o subcuenta y salta directo a sus movimientos, sin recorrer la lista.</li>
-                <li><strong>Enfoque:</strong> al elegir una cuenta, la lista y el menú muestran SOLO esa cuenta en uso y, si elegiste una subcuenta, solo esa subcuenta; lo demás queda oculto (sin borrar nada). El saldo total y los informes en ese momento son solo de la cuenta en enfoque. Para volver a ver todas, toca <strong>🔍 Mostrar todas</strong> arriba. Si elegiste la cuenta sin subcuenta, se muestran sus subcuentas para que puedas elegir una.</li>
+                <li><strong>Vista plegada (por defecto):</strong> al abrir la app se ven solo las pestañas de las cuentas, cada una con su saldo consolidado y una flecha ▸. Las subcuentas están ocultas hasta que tocas la pestaña de su cuenta: se despliega (▾) y se pliega la que estaba abierta — solo una cuenta desplegada a la vez. Dentro de la cuenta desplegada toca <strong>Ver cuenta — consolidado</strong> para verla completa, o toca una subcuenta para ver solo esa. Al abrir la app todo vuelve plegado, aunque antes hubieras dejado una desplegada.</li>
+                <li><strong>Cuenta por defecto:</strong> al entrar, queda seleccionada la cuenta principal (<strong>Luis</strong>, si existe; si no, la primera en orden alfabético), con sus subcuentas plegadas. Si la vez anterior seleccionaste otra cuenta o subcuenta, se conserva esa selección en este dispositivo.</li>
+                <li><strong>Enfoque:</strong> al elegir una cuenta o subcuenta, la lista y el menú muestran SOLO esa cuenta en uso y, si elegiste una subcuenta, solo esa subcuenta; lo demás queda oculto (sin borrar nada). El saldo total y los informes en ese momento son solo de la cuenta en enfoque. Para volver a ver todas, toca <strong>🔍 Mostrar todas</strong> arriba. La subcuenta en enfoque nunca queda oculta por el plegado: su cuenta se muestra desplegada mientras dure el enfoque.</li>
                 <li>Para ocultar una cuenta que no usas, toca <strong>👁 Ocultar</strong> en su tarjeta o en su subcuenta (⚙️ Gestionar subcuentas). No se borra nada: sus movimientos siguen en la nube y en los respaldos. Es una opción aparte del enfoque.</li>
                 <li>Una cuenta oculta no aparece en el menú ni en la lista, y no suma en el saldo total ni en los informes.</li>
                 <li>Para verla de nuevo, toca <strong>👁 Mostrar ocultas</strong> arriba y luego <strong>👁 Mostrar</strong> en esa cuenta. Nota: lo de ocultar y el enfoque son preferencias de este dispositivo, no se sincronizan como los movimientos.</li>
@@ -550,6 +555,41 @@
     function focusedAccounts() { if (!focusMode || !active || !db[active]) return visibleAccounts(); return visibleAccounts().includes(active) ? [active] : visibleAccounts(); }
     function focusedSubs(account) { if (!focusMode || account !== active) return visibleSubs(account); if (!activeSub) return visibleSubs(account); return visibleSubs(account).includes(activeSub) ? [activeSub] : visibleSubs(account); }
     function reportAccounts() { return focusedAccounts(); }
+
+    // === Vista plegada / acordeón (preferencia local, solo en este dispositivo) ===
+    // Por defecto TODAS las cuentas se muestran plegadas: solo su pestaña
+    // (nombre, saldo consolidado y flecha ▸). Tocar la pestaña despliega
+    // esa cuenta y muestra sus subcuentas; tocar otra pestaña pliega la
+    // anterior — solo una cuenta desplegada a la vez. El desplegado NO se
+    // guarda entre sesiones: al abrir la app todo vuelve plegado.
+    // Excepción: la cuenta con la subcuenta en enfoque se muestra
+    // desplegada, para que la subcuenta en uso nunca quede oculta.
+    let expandedAccount = null;
+    function isExpanded(n) {
+        if (expandedAccount === n) return true;
+        if (focusMode && active === n && activeSub) return true;
+        return false;
+    }
+    window.toggleExpand = function(name) {
+        expandedAccount = (expandedAccount === name) ? null : name;
+        renderHojas();
+    };
+
+    // Última cuenta/subcuenta seleccionada (local, este dispositivo):
+    // al entrar se conserva; si no hay ninguna, se usa Luis o la primera.
+    const LAST_KEY = 'miscuentasclaras_ultima';
+    function saveLastSelection() { try { localStorage.setItem(LAST_KEY, active ? active + '||' + (activeSub || '') : ''); } catch(e) {} }
+    function defaultSelection() {
+        if (active && db[active]) return;
+        let last = '';
+        try { last = localStorage.getItem(LAST_KEY) || ''; } catch(e) {}
+        const parts = last.split('||');
+        const la = parts[0], ls = parts[1] || null;
+        if (la && db[la] && (!ls || subsOf(la).includes(ls))) { active = la; activeSub = ls; return; }
+        if (db['Luis']) { active = 'Luis'; activeSub = null; return; }
+        const keys = Object.keys(db).sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base', numeric: true }));
+        active = keys.length ? keys[0] : null; activeSub = null;
+    }
     function focusLabel() { if (!focusMode || !active) return ''; return activeSub ? active + ' — ' + activeSub : active + ' (consolidado)'; }
     function visibleMovs(account) { if (!db[account]) return []; return (db[account].movimientos || []).filter(m => showHidden || (!isHiddenAccount(account) && (!m.subcuenta || !isHiddenSub(account, m.subcuenta)))); }
     const PAGE_SIZE = 25;
@@ -663,6 +703,11 @@
         supabaseConnected = await loadFromCloud();
         if (supabaseConnected) subscribeToRealtime();
         else console.warn('⚠️ Modo offline');
+        // Vista por defecto: se sale del enfoque (se ven todas las pestañas),
+        // todo plegado, y queda seleccionada la última cuenta usada o Luis.
+        focusMode = false; saveFocusMode();
+        expandedAccount = null;
+        defaultSelection();
         renderAccounts(); renderSubAccounts(); renderHojas(); if (active) renderLedger();
         window.addEventListener('online', () => syncPendingQueue());
     }
@@ -765,10 +810,11 @@
 
     // === UI ===
     window.toggleTheme = () => document.body.classList.toggle('dark');
-    window.sync = () => { localStorage.setItem('miscuentasclaras_data', JSON.stringify(db)); document.getElementById('btn-export').style.display = active ? 'inline-block' : 'none'; document.getElementById('btn-respaldo').style.display = active ? 'inline-block' : 'none'; renderAccounts(); renderSubAccounts(); renderHojas(); if (active) renderLedger(); }
+    window.sync = () => { saveLastSelection(); localStorage.setItem('miscuentasclaras_data', JSON.stringify(db)); document.getElementById('btn-export').style.display = active ? 'inline-block' : 'none'; document.getElementById('btn-respaldo').style.display = active ? 'inline-block' : 'none'; renderAccounts(); renderSubAccounts(); renderHojas(); if (active) renderLedger(); }
 
     window.onSubSelectChange = function(val) {
         activeSub = val || null; activeMonth = null; currentPage = 1;
+        if (activeSub) expandedAccount = active;
         if (active && activeSub) { focusMode = true; saveFocusMode(); renderTopMenu(); renderHojas(); renderAccounts(); }
         // Mostrar/ocultar botón de renombrar subcuenta activa
         const btnRename = document.getElementById('btn-rename-sub');
@@ -838,6 +884,7 @@
         renderTopMenu(); renderHojas(); renderAccounts(); renderSubAccounts(); renderReports();
     }
     window.toggleHideAccount = function(name) {
+        if (expandedAccount === name) expandedAccount = null;
         if (isHiddenAccount(name)) { delete hiddenPrefs[name]; }
         else {
             hiddenPrefs[name] = true;
@@ -1418,6 +1465,8 @@
     window.selectAccount = function(name, sub) {
         active = name; activeSub = sub || null; activeMonth = null; currentPage = 1;
         if (name) { focusMode = true; saveFocusMode(); }
+        if (sub) expandedAccount = name;
+        saveLastSelection();
         sync();
         document.getElementById('table-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
@@ -1443,14 +1492,20 @@
             const movs = visibleMovs(n);
             const own = saldoReal(movs.filter(m => !m.subcuenta));
             const tot = saldoReal(movs);
+            const subs = focusedSubs(n);
+            const expanded = isExpanded(n);
             const div = document.createElement('div');
             div.className = 'hoja' + (isHiddenAccount(n) ? ' oculta' : '');
-            const escQ = x => String(x).replace(/'/g, "\\'");
-            const subs = focusedSubs(n).map(sub => {
-                const sm = movs.filter(m => m.subcuenta === sub);
-                return `<div class="sub-hoja" onclick="selectAccount('${escQ(n)}', '${escQ(sub)}')"><span class="hoja-name">↳ ${sub}${isHiddenSub(n, sub) ? '<span class="tag-oculta">Oculta</span>' : ''}</span><span class="hoja-bal">${moneyFmt(saldoReal(sm))}<small>${sm.length} mov</small></span></div><button class="small" style="margin:4px 0 4px 22px;" onclick="event.stopPropagation(); toggleHideSub('${escQ(n)}', '${escQ(sub)}')">${isHiddenSub(n, sub) ? '👁 Mostrar' : '👁 Ocultar'}</button>`;
-            }).join('');
-            div.innerHTML = `<div class="hoja-head" onclick="selectAccount('${escQ(n)}', null)"><span class="hoja-name">📒 ${n}${isHiddenAccount(n) ? '<span class="tag-oculta">Oculta</span>' : ''}</span><span class="hoja-bal">${moneyFmt(tot)}<small>consolidado · propio ${moneyFmt(own)} · ${movs.length} mov</small></span></div>${subs}<div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;"><button class="small" onclick="event.stopPropagation(); newSubFor('${escQ(n)}')">+ Nueva subcuenta</button><button class="small" onclick="event.stopPropagation(); renameAccount('${escQ(n)}')">✏️ Renombrar</button><button class="small" onclick="event.stopPropagation(); toggleHideAccount('${escQ(n)}')">${isHiddenAccount(n) ? '👁 Mostrar' : '👁 Ocultar'}</button><button class="small" style="color:var(--red)" onclick="event.stopPropagation(); deleteAccountNamed('${escQ(n)}')">🗑 Eliminar</button></div>`;
+            const escQ = x => String(x).replace(/'/g, "\'");
+            let body = '';
+            if (expanded) {
+                const subsHtml = subs.map(sub => {
+                    const sm = movs.filter(m => m.subcuenta === sub);
+                    return `<div class="sub-hoja" onclick="selectAccount('${escQ(n)}', '${escQ(sub)}')"><span class="hoja-name">↳ ${sub}${isHiddenSub(n, sub) ? '<span class="tag-oculta">Oculta</span>' : ''}</span><span class="hoja-bal">${moneyFmt(saldoReal(sm))}<small>${sm.length} mov</small></span></div><button class="small" style="margin:4px 0 4px 22px;" onclick="event.stopPropagation(); toggleHideSub('${escQ(n)}', '${escQ(sub)}')">${isHiddenSub(n, sub) ? '👁 Mostrar' : '👁 Ocultar'}</button>`;
+                }).join('');
+                body = `<div class="hoja-consolidado" onclick="selectAccount('${escQ(n)}', null)">📒 Ver cuenta — consolidado</div>${subsHtml}<div class="hoja-actions"><button class="small" onclick="event.stopPropagation(); newSubFor('${escQ(n)}')">+ Nueva subcuenta</button><button class="small" onclick="event.stopPropagation(); renameAccount('${escQ(n)}')">✏️ Renombrar</button><button class="small" onclick="event.stopPropagation(); toggleHideAccount('${escQ(n)}')">${isHiddenAccount(n) ? '👁 Mostrar' : '👁 Ocultar'}</button><button class="small" style="color:var(--red)" onclick="event.stopPropagation(); deleteAccountNamed('${escQ(n)}')">🗑 Eliminar</button></div>`;
+            }
+            div.innerHTML = `<div class="hoja-head" onclick="toggleExpand('${escQ(n)}')"><span class="hoja-name"><span class="expand-arrow">${expanded ? '▾' : '▸'}</span>📒 ${n}${isHiddenAccount(n) ? '<span class="tag-oculta">Oculta</span>' : ''}</span><span class="hoja-bal">${moneyFmt(tot)}<small>consolidado · propio ${moneyFmt(own)} · ${movs.length} mov · ${subs.length} subcuenta(s)</small></span></div>${body}`;
             wrap.appendChild(div);
         });
     }
