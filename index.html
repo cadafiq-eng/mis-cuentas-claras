@@ -1,0 +1,1515 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mis Cuentas Claras</title>
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <meta name="apple-mobile-web-app-title" content="Mis Cuentas Claras">
+    
+    <link rel="manifest" href="manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#2f3a4d">
+
+    <style>
+        :root {
+            --bg: #fdf6e3; --text: #3a2f1d; --accent: #b7791f;
+            --card: #fffdf6; --line: #e8dcc0; --green: #27ae60; --red: #c0392b;
+        }
+        body.dark {
+            --bg: #0d0d1a; --text: #e8e4da; --accent: #e8a020;
+            --card: #1a1a2e; --line: #2e2e42; --green: #4ade80; --red: #f87171;
+        }
+        body { font-family: -apple-system, system-ui, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 15px; transition: 0.3s; }
+        .container { max-width: 900px; margin: 0 auto; }
+        
+        .nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .theme-btn { cursor: pointer; font-size: 1.2rem; background: none; border: none; color: var(--accent); }
+
+        .account-bar { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0; margin-bottom: 5px; }
+        .sub-bar { display: none; flex-wrap: nowrap; gap: 6px; overflow-x: auto; padding-bottom: 10px; border-bottom: 1px solid var(--line); margin-bottom: 15px; transition: all 0.2s ease; }
+        .sub-bar.visible { display: flex; }
+        .btn-toggle-sub { 
+            background: var(--card); border: 1px solid var(--line); 
+            padding: 6px 12px; border-radius: 20px; font-size: 0.85rem; 
+            cursor: pointer; color: var(--text); margin-bottom: 10px; 
+            display: inline-flex; align-items: center; gap: 6px;
+        }
+        
+        .acct-btn { padding: 8px 14px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); color: var(--text); cursor: pointer; white-space: nowrap; font-weight: 600; font-size: 0.9rem; display:flex; align-items:center; gap:6px; }
+        .acct-btn.active { background: var(--accent); color: white; border-color: var(--accent); }
+        .rename-btn { font-size:0.8rem; opacity:0.7; margin-left:4px; cursor: pointer; }
+        
+        .sub-btn { padding: 6px 10px; border: 1px solid var(--line); border-radius: 15px; background: var(--card); color: var(--text); cursor: pointer; white-space: nowrap; font-size: 0.8rem; opacity: 0.8; display:flex; align-items:center; gap:4px; }
+        .sub-btn.active { background: var(--text); color: var(--bg); border-color: var(--text); opacity: 1; }
+
+        .summary { background: var(--card); padding: 15px; border-radius: 12px; margin-bottom: 15px; text-align: center; border: 1px solid var(--line); }
+        .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+        .kpi-val { font-size: 1rem; font-weight: bold; font-family: monospace; }
+
+        .form-box { background: var(--card); padding: 15px; border-radius: 12px; border: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; align-items: center; }
+        input { flex: 1; min-width: 130px; padding: 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); }
+        .btn { padding: 10px 18px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        .btn-save { background: var(--green); color: white; flex: 2; }
+        .btn-import { background: var(--accent); color: white; text-align: center; cursor: pointer; flex: 1; }
+        .btn-export { background: #3498db; color: white; flex: 1; }
+
+        .table-wrap { background: var(--card); border-radius: 12px; overflow-x: auto; border: 1px solid var(--line); }
+        table { width: 100%; border-collapse: collapse; min-width: 600px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid var(--line); }
+        th { background: rgba(0,0,0,0.05); font-size: 0.75rem; text-transform: uppercase; color: #888; cursor: pointer; }
+        .tag-sub { font-size: 0.7rem; background: var(--accent); color: #000; padding: 2px 6px; border-radius: 4px; margin-right: 5px; font-weight: bold; }
+
+        .sub-selector-row { display: flex; gap: 8px; align-items: center; margin-bottom: 15px; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+        .sub-select { flex: 1; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); font-size: 0.9rem; cursor: pointer; }
+        .sub-select:focus { outline: 2px solid var(--accent); }
+        .sub-manage-btn { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); cursor: pointer; font-size: 0.9rem; }
+        .sub-manage-panel { display: none; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-bottom: 12px; }
+        .sub-manage-panel.open { display: block; }
+        .sub-manage-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 4px; border-bottom: 1px solid var(--line); font-size: 0.85rem; }
+        .sub-manage-item:last-child { border-bottom: none; }
+        .sub-manage-actions { display: flex; gap: 8px; }
+
+        .month-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 6px; margin-bottom: 0; }
+        .month-tabs::-webkit-scrollbar { height: 3px; }
+        .month-tabs::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 2px; }
+        .month-tab { padding: 5px 12px; border: 1px solid var(--line); border-radius: 15px; background: var(--card); color: var(--text); cursor: pointer; white-space: nowrap; font-size: 0.8rem; }
+        .month-tab.active { background: var(--accent); color: #000; border-color: var(--accent); font-weight: bold; }
+
+        .pagination { display: flex; justify-content: center; align-items: center; gap: 12px; padding: 10px; background: var(--card); border-top: 1px solid var(--line); font-size: 0.85rem; }
+        .page-btn { padding: 5px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); cursor: pointer; }
+        .page-btn:disabled { opacity: 0.35; cursor: default; }
+        .page-info { color: #888; }
+
+        @media (max-width: 600px) {
+            .sub-btn { padding: 5px 8px; font-size: 0.75rem; }
+            .sub-bar::-webkit-scrollbar { display: none; }
+            .btn-toggle-sub { font-size: 0.8rem; padding: 5px 10px; }
+        }
+
+        /* Modal genérico */
+        .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:1000; align-items:center; justify-content:center; }
+        .modal-overlay.open { display:flex; }
+        .modal-box { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:24px; width:90%; max-width:360px; box-shadow:0 8px 32px rgba(0,0,0,0.4); }
+        .modal-title { font-size:1.1rem; font-weight:bold; margin-bottom:16px; color:var(--accent); }
+        .modal-input { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); font-size:1rem; box-sizing:border-box; margin-bottom:16px; }
+        .modal-input:focus { outline:2px solid var(--accent); }
+        .modal-actions { display:flex; gap:10px; justify-content:flex-end; }
+        .modal-btn { padding:9px 20px; border:none; border-radius:8px; cursor:pointer; font-weight:bold; font-size:0.95rem; }
+        .modal-btn.confirm { background:var(--accent); color:#000; }
+        .modal-btn.cancel  { background:var(--line);   color:var(--text); }
+
+        /* Auth */
+        #auth-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 80vh; text-align: center; }
+        #app-screen { display: none; }
+        .auth-card { background: var(--card); padding: 30px; border-radius: 12px; border: 1px solid var(--line); max-width: 400px; width: 100%; }
+        .auth-title { font-size: 1.5rem; margin-bottom: 20px; color: var(--accent); }
+        .auth-input { width: 100%; margin-bottom: 15px; }
+        .auth-btn { width: 100%; margin-bottom: 10px; }
+        .auth-btn.secondary { background: var(--line); color: var(--text); }
+        .logout-btn { background: var(--red); color: white; font-size: 0.8rem; padding: 5px 10px; }
+        .forgot-link { font-size: 0.82rem; color: var(--accent); cursor: pointer; text-decoration: underline; display: block; margin-top: 4px; margin-bottom: 10px; background: none; border: none; width: 100%; text-align: center; }
+        .forgot-link:hover { opacity: 0.8; }
+
+        /* Modal de ayuda — más ancho y scrollable */
+        #modal-help .modal-box {
+            max-width: 520px;
+            max-height: 88vh;
+            overflow-y: auto;
+        }
+        .help-section { margin-bottom: 18px; }
+        .help-section h4 { color: var(--accent); font-size: 0.85rem; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .help-section ol, .help-section ul { padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-size: 0.83rem; line-height: 1.6; }
+        .help-section p { font-size: 0.83rem; line-height: 1.6; color: #888; }
+        code { background: var(--line); padding: 1px 5px; border-radius: 3px; font-size: 0.8rem; }
+        /* Mis Cuentas Claras: lista de hojas, subcuentas, informes */
+        .hoja { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+        .hoja .hoja-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; cursor: pointer; }
+        .hoja .hoja-name { font-size: 1.15rem; font-weight: 700; }
+        .hoja .hoja-bal { text-align: right; font-size: 1rem; font-weight: bold; white-space: nowrap; }
+        .hoja .hoja-bal small { display: block; font-weight: normal; color: #888; font-size: 0.8rem; }
+        .sub-hoja { margin: 8px 0 4px 22px; border-left: 4px solid #f5d9a0; padding: 8px 10px; background: rgba(245,217,160,0.25); border-radius: 8px; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; cursor: pointer; }
+        .sub-hoja .hoja-name { font-size: 1rem; }
+        .tag-plan { font-size: 0.7rem; background: #f5d9a0; color: #7a5b12; padding: 2px 6px; border-radius: 4px; margin-right: 5px; font-weight: bold; }
+        .tag-inicial { font-size: 0.7rem; background: #dfe9d5; color: #2e6b34; padding: 2px 6px; border-radius: 4px; margin-right: 5px; font-weight: bold; }
+        .rep-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+        .rep-cell { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+        .rep-cell small { color: #888; }
+        .rep-cell b { font-size: 1.1rem; }
+        .help-version { font-size: 0.72rem; color: #888; margin-bottom: 18px; }
+    </style>
+</head>
+<body>
+
+<!-- AUTH SCREEN -->
+<div id="auth-screen">
+    <div class="auth-card">
+        <h2 class="auth-title">Mis Cuentas Claras</h2>
+        <p style="margin-bottom:20px; color:#888;">Cuentas y subcuentas, saldos claros</p>
+        
+        <div id="login-form">
+            <input type="email" id="auth-email" class="auth-input" placeholder="Correo electrónico">
+            <input type="password" id="auth-password" class="auth-input" placeholder="Contraseña">
+            <button class="btn auth-btn" onclick="login()">Iniciar Sesión</button>
+            <button class="btn auth-btn secondary" onclick="showSignup()">Crear Cuenta</button>
+            <button class="forgot-link" onclick="forgotPassword()">¿Olvidaste tu contraseña?</button>
+        </div>
+
+        <div id="signup-form" style="display:none;">
+            <input type="email" id="signup-email" class="auth-input" placeholder="Correo electrónico">
+            <input type="password" id="signup-password" class="auth-input" placeholder="Contraseña (mín. 6 caracteres)">
+            <button class="btn auth-btn" onclick="signup()">Registrarse</button>
+            <button class="btn auth-btn secondary" onclick="showLogin()">Ya tengo cuenta</button>
+        </div>
+
+        <div id="reset-form" style="display:none;">
+            <p style="font-size:0.85rem; color:#888; margin-bottom:14px;">Escribe tu correo y te enviaremos un enlace para restablecer tu contraseña.</p>
+            <input type="email" id="reset-email" class="auth-input" placeholder="Correo electrónico">
+            <button class="btn auth-btn" onclick="sendReset()">Enviar enlace</button>
+            <button class="btn auth-btn secondary" onclick="showLogin()">Volver al inicio</button>
+        </div>
+
+        <div id="newpass-form" style="display:none;">
+            <p style="font-size:0.85rem; color:#888; margin-bottom:14px;">Escribe tu nueva contraseña.</p>
+            <input type="password" id="newpass-1" class="auth-input" placeholder="Nueva contraseña (mín. 6 caracteres)">
+            <input type="password" id="newpass-2" class="auth-input" placeholder="Confirmar nueva contraseña">
+            <button class="btn auth-btn" onclick="updatePassword()">Guardar nueva contraseña</button>
+        </div>
+
+        <p id="auth-msg" style="color:var(--red); margin-top:10px; font-size:0.9rem;"></p>
+        <button class="forgot-link" style="margin-top:14px;color:#888;" onclick="openHelp()">❓ Ayuda / Manual de uso</button>
+    </div>
+</div>
+
+<!-- APP SCREEN -->
+<div id="app-screen" class="container">
+    <div class="nav">
+        <h2 style="margin:0;">Mis Cuentas Claras</h2>
+        <div style="display:flex; gap:10px; align-items:center;">
+            <span id="user-email" style="font-size:0.8rem; color:#888;"></span>
+            <button class="logout-btn" onclick="logout()">Cerrar Sesión</button>
+            <button class="logout-btn" style="background:#3a3a60;" onclick="changePassword()" title="Cambiar contraseña">🔑</button>
+            <button class="theme-btn" onclick="toggleTheme()">🌓</button>
+            <button class="theme-btn" onclick="openHelp()" title="Ayuda">❓</button>
+        </div>
+    </div>
+
+    <div class="summary" id="grand-summary" style="display:block">
+        <small style="color:#888;">SALDO TOTAL DE TODAS LAS CUENTAS</small><br>
+        <span id="grand-total" style="font-size:2rem; font-weight:bold;">$0.00</span>
+        <div class="muted" id="grand-detail" style="font-size:0.85rem; color:#888;"></div>
+    </div>
+
+    <h3 style="margin:6px 0 8px;">📒 Hojas (cuentas)</h3>
+    <div id="hojas-list"></div>
+
+    <div class="account-bar" id="account-bar"></div>
+
+    <div class="sub-selector-row" id="sub-selector-row" style="display:none">
+        <select class="sub-select" id="sub-select" onchange="onSubSelectChange(this.value)">
+            <option value="">— Todas las subcuentas —</option>
+        </select>
+        <button class="sub-manage-btn" id="btn-rename-sub" onclick="renameActiveSub()" title="Renombrar subcuenta" style="display:none; color:var(--accent); font-weight:bold;">✏️</button>
+        <button class="sub-manage-btn" onclick="addSubAccount()" title="Nueva subcuenta" style="color:var(--green); font-weight:bold;">＋</button>
+        <button class="sub-manage-btn" onclick="toggleSubManage()" title="Gestionar subcuentas">⚙️</button>
+    </div>
+    <div class="sub-manage-panel" id="sub-manage-panel">
+        <div id="sub-manage-list"></div>
+    </div>
+
+    <div style="margin-bottom: 15px; display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn" style="background:var(--line); color:var(--text);" onclick="addAccount()">+ Nueva Categoría</button>
+        <button class="btn" id="btn-add-sub" style="background:var(--line); color:var(--green); display:none;" onclick="addSubAccount()">+ Nueva Subcuenta</button>
+        <button class="btn" style="background:#fcc; color:red; display:none;" id="btn-del" onclick="deleteAccount()">Eliminar Cuenta</button>
+    </div>
+
+    <div class="summary" id="summary-view" style="display:none">
+        <small style="color:#888;" id="saldo-label">SALDO TOTAL EN CUENTA</small><br>
+        <span id="saldo-total" style="font-size:2rem; font-weight:bold;">$0.00</span>
+        <div class="kpi-grid">
+            <div><small>INGRESOS</small><br><span id="kpi-ing" class="kpi-val" style="color:var(--green)">$0</span></div>
+            <div><small>EGRESOS</small><br><span id="kpi-egr" class="kpi-val" style="color:var(--red)">$0</span></div>
+            <div><small>NETO</small><br><span id="kpi-neto" class="kpi-val"></span></div>
+        </div>
+    </div>
+
+    <div class="form-box">
+        <input type="date" id="f-fecha">
+        <input type="text" id="f-nota" placeholder="Concepto">
+        <input type="number" id="f-monto" step="0.01" placeholder="Importe (+/-)">
+        <label style="display:flex; align-items:center; gap:6px; font-size:0.85rem; cursor:pointer;"><input type="checkbox" id="f-plan" style="min-width:0; flex:0;"> Planificado</label>
+        <input type="hidden" id="edit-id">
+        <button class="btn btn-save" onclick="save()">Guardar</button>
+        <label class="btn btn-import">
+            📂 CSV <input type="file" id="csv" style="display:none" onchange="importCSV(event)">
+        </label>
+        <button class="btn btn-export" id="btn-export" style="display:none;" onclick="exportToExcel()" title="Exportar movimientos en CSV">📄 CSV</button>
+        <button class="btn btn-export" id="btn-respaldo" style="display:none; background:#16a085;" onclick="exportRespaldo()" title="Descargar respaldo en Excel con formato, saldo acumulado y totales">💾 Respaldo</button>
+        <button class="btn btn-export" id="btn-respaldo-global" style="background:#16a085;" onclick="exportRespaldoGlobal()" title="Descargar respaldo global en Excel: todas las cuentas, una hoja por cuenta y subcuenta">💾 Respaldo global</button>
+        <button class="btn btn-export" style="background:#8e44ad;" onclick="exportJSON()" title="Descargar todos los datos en JSON">⬇ JSON</button>
+        <button class="btn btn-export" style="background:#8e44ad;" onclick="document.getElementById('import-backup').click()" title="Importar un respaldo (Excel o JSON). Reemplaza todos los datos: exporta primero un respaldo.">📥 Importar respaldo</button>
+        <input type="file" id="import-backup" accept=".json,.xlsx,.xls" style="display:none" onchange="importBackupFile(event)">
+        <button class="btn btn-export" style="background:#2f3a4d;" onclick="document.getElementById('import-single').click()" title="Importar un Excel de una sola cuenta (formato de respaldo: Fecha, Concepto, Ingreso, Egreso, Importe, Saldo acumulado) a la cuenta seleccionada">📥 Importar Excel a cuenta</button>
+        <input type="file" id="import-single" accept=".xlsx,.xls" style="display:none" onchange="importSingleFile(event)">
+        <button class="btn btn-export" style="background:#2f3a4d;" onclick="showReports()" title="Informes por cuenta y periodo">📊 Informes</button>
+    </div>
+
+    <div id="table-section" style="display:none">
+        <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap;">
+            <input type="text" id="search-box" placeholder="🔍 Buscar en movimientos…"
+                style="flex:1; min-width:180px; padding:8px 12px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--text); font-size:0.85rem;"
+                oninput="currentPage=1; renderLedger()">
+            <button onclick="document.getElementById('search-box').value=''; currentPage=1; renderLedger();"
+                style="padding:7px 12px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:#888; cursor:pointer; font-size:0.8rem;">✕ Limpiar</button>
+        </div>
+        <div class="month-tabs" id="tipo-tabs">
+            <button class="month-tab" id="tipo-todos" onclick="setTipoFiltro('todos')">Todos</button>
+            <button class="month-tab" id="tipo-ingresos" onclick="setTipoFiltro('ingresos')">Ingresos</button>
+            <button class="month-tab" id="tipo-egresos" onclick="setTipoFiltro('egresos')">Egresos</button>
+        </div>
+        <div id="tipo-count" style="font-size:0.8rem; color:#888; margin-bottom:6px;"></div>
+        <div class="month-tabs" id="month-tabs"></div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th onclick="toggleSort()" id="th-fecha" style="user-select:none">Fecha ↓</th>
+                        <th>Subcuenta / Concepto</th>
+                        <th style="text-align:right">Monto</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="ledger"></tbody>
+            </table>
+            <div class="pagination" id="pagination" style="display:none">
+                <button class="page-btn" id="btn-first" onclick="goToPage(1)" title="Primera">⏮</button>
+                <button class="page-btn" id="btn-prev"  onclick="changePage(-1)">◀</button>
+                <span class="page-info" id="page-info"></span>
+                <button class="page-btn" id="btn-next"  onclick="changePage(1)">▶</button>
+                <button class="page-btn" id="btn-last"  onclick="goToPage('last')" title="Última">⏭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Informes -->
+<div id="reports-section" class="table-wrap" style="display:none; padding:15px; margin-bottom:15px;">
+    <h3 style="margin:0 0 10px;">📊 Informes</h3>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+        <select id="rep-scope" class="sub-select" style="flex:2; min-width:160px;" onchange="renderReports()"></select>
+        <select id="rep-type" class="sub-select" style="flex:1; min-width:120px;" onchange="renderReports()">
+            <option value="all">Todo el tiempo</option><option value="month">Mes</option>
+            <option value="quarter">Trimestre</option><option value="year">Año</option>
+        </select>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center; margin-bottom:10px;">
+        <button class="page-btn" onclick="shiftReport(-1)">◀</button>
+        <span id="rep-label" style="flex:1; text-align:center; font-weight:bold;"></span>
+        <button class="page-btn" onclick="shiftReport(1)">▶</button>
+    </div>
+    <div id="rep-body"></div>
+    <button class="btn" style="margin-top:10px; background:var(--line); color:var(--text);" onclick="document.getElementById('reports-section').style.display='none'">Cerrar informes</button>
+</div>
+
+<!-- Modal genérico (rename, etc.) -->
+<div class="modal-overlay" id="modal-overlay" onclick="modalCancel(event)">
+    <div class="modal-box" onclick="event.stopPropagation()">
+        <div class="modal-title" id="modal-title">Nombre</div>
+        <input class="modal-input" id="modal-input" type="text" maxlength="40"
+               onkeydown="if(event.key==='Enter') modalConfirm(); if(event.key==='Escape') modalClose();">
+        <div class="modal-actions">
+            <button class="modal-btn cancel"  onclick="modalClose()">Cancelar</button>
+            <button class="modal-btn confirm" onclick="modalConfirm()">Aceptar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal cambiar contraseña (dentro de sesión) -->
+<div class="modal-overlay" id="modal-chpass" onclick="if(event.target===this)this.classList.remove('open')">
+    <div class="modal-box" onclick="event.stopPropagation()">
+        <div class="modal-title">🔑 Cambiar Contraseña</div>
+        <input type="password" id="cp-1" class="modal-input" placeholder="Nueva contraseña (mín. 6 caracteres)">
+        <input type="password" id="cp-2" class="modal-input" placeholder="Confirmar nueva contraseña">
+        <p id="cp-msg" style="font-size:0.82rem;margin-bottom:10px;min-height:18px;"></p>
+        <div class="modal-actions">
+            <button class="modal-btn cancel" onclick="document.getElementById('modal-chpass').classList.remove('open')">Cancelar</button>
+            <button class="modal-btn confirm" onclick="saveNewPassword()">Guardar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal de Ayuda -->
+<div class="modal-overlay" id="modal-help" onclick="closeHelp(event)">
+    <div class="modal-box" onclick="event.stopPropagation()">
+        <div class="modal-title">❓ Manual — Mis Cuentas Claras</div>
+        <p class="help-version">Cuentas y subcuentas, saldos claros · <a href="https://cadafiq-eng.github.io/mis-cuentas-claras/" style="color:var(--accent)">cadafiq-eng.github.io/mis-cuentas-claras</a></p>
+
+        <div class="help-section">
+            <h4>📱 Instalación en iPhone / iPad</h4>
+            <ol>
+                <li>Abre <strong>Safari</strong> y ve a la dirección de la app</li>
+                <li>Toca el ícono <strong>Compartir</strong> (cuadro con flecha ↑ en la barra inferior)</li>
+                <li>Selecciona <strong>"Agregar a pantalla de inicio"</strong></li>
+                <li>Confirma el nombre y toca <strong>Agregar</strong></li>
+                <li>La app aparece como ícono en tu pantalla ✅</li>
+            </ol>
+            <p style="margin-top:6px;">⚠️ Usa siempre Safari en iPhone — Chrome no soporta "Agregar a pantalla de inicio".</p>
+        </div>
+
+        <div class="help-section">
+            <h4>🔐 Crear cuenta e iniciar sesión</h4>
+            <ol>
+                <li>Toca <strong>Crear Cuenta</strong> e ingresa tu correo y contraseña (mín. 6 caracteres)</li>
+                <li>Revisa tu correo — recibirás un enlace de confirmación</li>
+                <li>Una vez confirmado, inicia sesión con tus datos</li>
+                <li>Tus datos se sincronizan en la nube — accede desde cualquier dispositivo</li>
+            </ol>
+        </div>
+
+        <div class="help-section">
+            <h4>🔑 ¿Olvidaste tu contraseña?</h4>
+            <ol>
+                <li>En la pantalla de inicio de sesión toca <strong>"¿Olvidaste tu contraseña?"</strong></li>
+                <li>Escribe tu correo electrónico y toca <strong>Enviar enlace</strong></li>
+                <li>Revisa tu bandeja de entrada (y spam)</li>
+                <li>Toca el enlace del correo — te regresa a la app para crear nueva contraseña</li>
+            </ol>
+        </div>
+
+        <div class="help-section">
+            <h4>🗂 Estructura de cuentas</h4>
+            <ul>
+                <li><strong>Cuenta</strong> — la hoja principal (ej. Luis, Mamá, Familia)</li>
+                <li><strong>Subcuenta</strong> — se crea desde dentro de su cuenta padre (ej. Santander, Nu, Hey)</li>
+                <li>La cuenta padre muestra su saldo propio y su saldo consolidado (propio + subcuentas)</li>
+            </ul>
+            <p style="margin-top:6px;">Crea primero la cuenta con <strong>+ Nueva Cuenta</strong>. Al crearla puedes anotar un <strong>saldo inicial</strong>: queda como un movimiento “Saldo inicial” y el saldo cuadra con el banco desde el primer día. Luego agrega subcuentas con <strong>+ Nueva Subcuenta</strong> dentro de esa cuenta.</p>
+        </div>
+
+        <div class="help-section">
+            <h4>➕ Capturar un movimiento</h4>
+            <ol>
+                <li>Selecciona la <strong>Cuenta</strong> y la <strong>Subcuenta</strong></li>
+                <li>Llena: fecha, concepto e importe</li>
+                <li>Importe <strong>positivo</strong> = ingreso · <strong>negativo</strong> = egreso (ej. -500)</li>
+                <li>Toca <strong>Guardar</strong> — se sincroniza automáticamente</li>
+            </ol>
+        </div>
+
+        <div class="help-section">
+            <h4>⬆ Importar CSV</h4>
+            <ol>
+                <li>Selecciona la cuenta destino primero</li>
+                <li>Toca <strong>📂 CSV</strong> y elige el archivo</li>
+                <li>El CSV debe tener columnas: <code>date, note, income, expense</code></li>
+                <li>El nombre del archivo (sin .csv) se usa como nombre de subcuenta; si ya existe, se pide confirmación antes de agregar</li>
+            </ol>
+        </div>
+
+        <div class="help-section">
+            <h4>✏ Editar y eliminar</h4>
+            <ul>
+                <li>Toca <strong>✏️</strong> en cualquier fila para editar — los datos suben al formulario</li>
+                <li>Modifica los campos y toca <strong>Guardar</strong></li>
+                <li>Toca <strong>🗑️</strong> para eliminar (pide confirmación)</li>
+                <li>Para renombrar: toca el ✏️ junto al nombre de la cuenta en la barra superior o en la lista de hojas</li>
+            </ul>
+        </div>
+
+        <div class="help-section">
+            <h4>💾 Respaldo</h4>
+            <ul>
+                <li>Los datos se guardan en la nube (Supabase) en tiempo real</li>
+                <li>Usa <strong>💾 Respaldo</strong> para descargar un Excel (.xlsx) con saldo acumulado y totales; si no hay subcuenta seleccionada, incluye una hoja por subcuenta</li>
+                <li>Usa <strong>💾 Respaldo global</strong> para descargar un solo Excel con todas las cuentas, una hoja por cada cuenta y subcuenta</li>
+                <li><strong>📥 Importar respaldo</strong> restaura un Excel o JSON: <strong>reemplaza todos los datos</strong>, exporta un respaldo primero</li>
+                <li><strong>📥 Importar Excel a cuenta</strong> importa un Excel de una sola cuenta (formato Fecha, Concepto, Ingreso, Egreso, Importe, Saldo acumulado) a la cuenta seleccionada, sin borrar lo demás</li>
+                <li><strong>⬇ JSON</strong> descarga todos los datos en JSON</li>
+                <li>Las filas en amarillo son posibles duplicados (misma fecha, concepto e importe)</li>
+                <li><strong>📄 CSV</strong> exporta los movimientos en texto plano</li>
+                <li>El archivo descargado es compatible con Excel y Google Sheets</li>
+            </ul>
+        </div>
+
+        <div class="help-section">
+            <h4>📊 Informes y planificados</h4>
+            <ul>
+                <li><strong>📊 Informes</strong> muestra, por cuenta o de todas, ingresos, gastos, planificados y balance por periodo (todo el tiempo, mes, trimestre o año), con flechas para moverte entre periodos</li>
+                <li>Un movimiento <strong>Planificado</strong> es uno con fecha futura, o sin fecha: no afecta el saldo hasta su fecha. En Informes aparece como ingreso/gasto planificado (con fecha o sin fecha)</li>
+                <li>El saldo de cada cuenta suma solo los movimientos realizados (con fecha hasta hoy) más su saldo inicial</li>
+            </ul>
+        </div>
+
+        <div class="help-section">
+            <h4>🌓 Modo día / noche</h4>
+            <p>Toca el ícono 🌓 en la barra superior para cambiar entre modo oscuro y claro.</p>
+        </div>
+
+        <div class="modal-actions" style="margin-top:10px;">
+            <button class="modal-btn confirm" onclick="document.getElementById('modal-help').classList.remove('open')">Cerrar</button>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+    const SUPABASE_URL = 'https://gbfqlappekttnypdilti.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdiZnFsYXBwZWt0dG55cGRpbHRpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY1NjAyNzUsImV4cCI6MjA5MjEzNjI3NX0._L2jYcmnPPlXeIl9wHcUX45_onjxNUX0SbDJZcXenRQ';
+    
+    const IS_IPHONE = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    const DEVICE_PRIORITY = IS_IPHONE ? 10 : 1;
+
+    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+    const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let db = {};
+    let active = null;
+    let activeSub = null;
+    let sortDesc = true;
+    let lastSyncTime = 0;
+    let pendingChanges = [];
+    let supabaseConnected = false;
+    let currentUser = null;
+    let activeMonth = null;
+    let currentPage = 1;
+    let repScope = 'all', repType = 'all', repValue = '';
+    const todayStr = () => new Date().toISOString().split('T')[0];
+    function isRealMov(m) { return !!(m.fecha && m.fecha <= todayStr()); }
+    function saldoReal(movs) { return (movs || []).filter(isRealMov).reduce((a, b) => a + Number(b.importe || 0), 0); }
+    const moneyFmt = n => '$' + Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    let tipoFiltro = ['todos','ingresos','egresos'].includes(localStorage.getItem('miscuentasclaras_tipoFiltro')) ? localStorage.getItem('miscuentasclaras_tipoFiltro') : 'todos';
+    const PAGE_SIZE = 25;
+
+    // Cambiar contraseña desde dentro de la app
+    window.changePassword = () => {
+        document.getElementById('cp-1').value = '';
+        document.getElementById('cp-2').value = '';
+        document.getElementById('cp-msg').textContent = '';
+        document.getElementById('modal-chpass').classList.add('open');
+        setTimeout(() => document.getElementById('cp-1').focus(), 80);
+    }
+    window.saveNewPassword = async () => {
+        const p1 = document.getElementById('cp-1').value;
+        const p2 = document.getElementById('cp-2').value;
+        const msg = document.getElementById('cp-msg');
+        if (p1.length < 6) { msg.style.color='var(--red)'; msg.textContent='Mínimo 6 caracteres'; return; }
+        if (p1 !== p2)     { msg.style.color='var(--red)'; msg.textContent='Las contraseñas no coinciden'; return; }
+        const { error } = await supabase.auth.updateUser({ password: p1 });
+        if (error) { msg.style.color='var(--red)'; msg.textContent=error.message; return; }
+        msg.style.color='var(--green)'; msg.textContent='✅ Contraseña actualizada';
+        setTimeout(() => document.getElementById('modal-chpass').classList.remove('open'), 2000);
+    }
+
+    // === AUTH ===
+    window.showSignup = () => {
+        document.getElementById('login-form').style.display = 'none';
+        document.getElementById('signup-form').style.display = 'block';
+        document.getElementById('reset-form').style.display = 'none';
+        document.getElementById('auth-msg').textContent = '';
+    }
+    window.showLogin = () => {
+        document.getElementById('login-form').style.display = 'block';
+        document.getElementById('signup-form').style.display = 'none';
+        document.getElementById('reset-form').style.display = 'none';
+        document.getElementById('auth-msg').textContent = '';
+    }
+    window.showReset = () => {
+        document.getElementById('login-form').style.display = 'none';
+        document.getElementById('signup-form').style.display = 'none';
+        document.getElementById('reset-form').style.display = 'block';
+        document.getElementById('newpass-form').style.display = 'none';
+        document.getElementById('auth-msg').textContent = '';
+    }
+    function showNewPass() {
+        document.getElementById('login-form').style.display = 'none';
+        document.getElementById('signup-form').style.display = 'none';
+        document.getElementById('reset-form').style.display = 'none';
+        document.getElementById('newpass-form').style.display = 'block';
+        document.getElementById('auth-msg').textContent = '✏️ Escribe tu nueva contraseña.';
+        document.getElementById('auth-msg').style.color = 'var(--accent)';
+    }
+
+    // Olvidé mi contraseña — muestra formulario de reset
+    window.forgotPassword = () => { showReset(); }
+
+    // Enviar email de recuperación vía Supabase
+    window.sendReset = async () => {
+        const email = document.getElementById('reset-email').value.trim();
+        if (!email) return showAuthMsg('Escribe tu correo electrónico');
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+            redirectTo: 'https://cadafiq-eng.github.io/mis-cuentas-claras/'
+        });
+        if (error) return showAuthMsg(error.message);
+        showAuthMsg('✅ Enlace enviado. Revisa tu correo (y carpeta de spam).');
+        document.getElementById('auth-msg').style.color = 'var(--green)';
+        setTimeout(() => { showLogin(); document.getElementById('auth-msg').style.color = 'var(--red)'; }, 4000);
+    }
+
+    window.login = async () => {
+        const email = document.getElementById('auth-email').value.trim();
+        const password = document.getElementById('auth-password').value;
+        if (!email || !password) return showAuthMsg('Completa ambos campos');
+        const { data: { session }, error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) return showAuthMsg(error.message);
+        handleAuthSuccess(session.user);
+    }
+
+    window.signup = async () => {
+        const email = document.getElementById('signup-email').value.trim();
+        const password = document.getElementById('signup-password').value;
+        if (!email || password.length < 6) return showAuthMsg('Contraseña mínima 6 caracteres');
+        const { data: { session }, error } = await supabase.auth.signUp({ email, password });
+        if (error) return showAuthMsg(error.message);
+        showAuthMsg('✅ Cuenta creada. Revisa tu correo para confirmar.');
+        setTimeout(() => showLogin(), 2000);
+    }
+
+    let _loggingOut = false;
+    window.logout = async () => {
+        if (_loggingOut) return;
+        _loggingOut = true;
+        try { await supabase.auth.signOut(); } catch(e) {}
+        currentUser = null; db = {}; active = null; activeSub = null;
+        document.getElementById('auth-screen').style.display = 'flex';
+        document.getElementById('app-screen').style.display = 'none';
+        document.getElementById('auth-email').value = '';
+        document.getElementById('auth-password').value = '';
+        document.getElementById('auth-msg').textContent = '';
+        showLogin();
+        _loggingOut = false;
+    }
+
+    function showAuthMsg(msg) { document.getElementById('auth-msg').textContent = msg; }
+
+    async function handleAuthSuccess(user) {
+        currentUser = user;
+        document.getElementById('user-email').textContent = user.email;
+        document.getElementById('auth-screen').style.display = 'none';
+        document.getElementById('app-screen').style.display = 'block';
+        supabaseConnected = await loadFromCloud();
+        if (supabaseConnected) subscribeToRealtime();
+        else console.warn('⚠️ Modo offline');
+        renderAccounts(); renderSubAccounts(); renderHojas(); if (active) renderLedger();
+        window.addEventListener('online', () => syncPendingQueue());
+    }
+
+    // Guardar nueva contraseña tras recuperación
+    window.updatePassword = async () => {
+        const p1 = document.getElementById('newpass-1').value;
+        const p2 = document.getElementById('newpass-2').value;
+        if (p1.length < 6) return showAuthMsg('Mínimo 6 caracteres');
+        if (p1 !== p2) return showAuthMsg('Las contraseñas no coinciden');
+        const { error } = await supabase.auth.updateUser({ password: p1 });
+        if (error) return showAuthMsg(error.message);
+        document.getElementById('auth-msg').style.color = 'var(--green)';
+        showAuthMsg('✅ Contraseña actualizada. Inicia sesión.');
+        setTimeout(() => {
+            document.getElementById('auth-msg').style.color = 'var(--red)';
+            showLogin();
+        }, 2500);
+    }
+
+    supabase.auth.getSession().then(({ data: { session } }) => {
+        if (session?.user) handleAuthSuccess(session.user);
+    });
+
+    supabase.auth.onAuthStateChange((event, session) => {
+        if (event === 'PASSWORD_RECOVERY') {
+            // Usuario llegó desde el enlace del correo — mostrar formulario de nueva contraseña
+            showNewPass();
+        } else if (event === 'SIGNED_IN' && session?.user && !currentUser) {
+            handleAuthSuccess(session.user);
+        }
+    });
+
+    // === HELP MODAL ===
+    window.openHelp = () => document.getElementById('modal-help').classList.add('open');
+    window.closeHelp = (e) => { if (e.target === document.getElementById('modal-help')) document.getElementById('modal-help').classList.remove('open'); }
+
+    // === DATA ===
+    async function loadFromCloud() {
+        try {
+            if (!currentUser) return false;
+            const { data, error } = await supabase.from('movimientos').select('*').eq('user_id', currentUser.id).order('updated_at', { ascending: false });
+            if (error) { console.warn('⚠️ Error cargando:', error.message); return false; }
+            db = {};
+            data.forEach(row => {
+                if (!db[row.account]) db[row.account] = { movimientos: [] };
+                db[row.account].movimientos.push({ id: row.id, fecha: row.fecha, concepto: row.concepto, importe: row.importe, subcuenta: row.subcuenta, _ts: row.updated_at });
+            });
+            lastSyncTime = Date.now();
+            return true;
+        } catch (e) {
+            db = JSON.parse(localStorage.getItem('miscuentasclaras_data')) || {};
+            return false;
+        }
+    }
+
+    async function pushToCloud(movimiento, account, action, isPriority = false) {
+        if (!supabaseConnected || !currentUser) { localStorage.setItem('miscuentasclaras_data', JSON.stringify(db)); return; }
+        const payload = { user_id: currentUser.id, account, fecha: movimiento.fecha, concepto: movimiento.concepto, importe: movimiento.importe, subcuenta: movimiento.subcuenta || null, updated_at: new Date().toISOString(), priority: isPriority ? DEVICE_PRIORITY : 1, device: IS_IPHONE ? 'iphone' : 'desktop' };
+        try {
+            if (action === 'insert') { const { data, error } = await supabase.from('movimientos').insert(payload).select(); if (error) throw error; movimiento.id = data[0].id; }
+            else {
+                if (String(movimiento.id).startsWith('temp_')) throw new Error('El movimiento aún no se ha sincronizado con la nube');
+                const q = action === 'update'
+                    ? supabase.from('movimientos').update(payload).eq('id', movimiento.id)
+                    : supabase.from('movimientos').delete().eq('id', movimiento.id);
+                const { error } = await q;
+                if (error) throw error;
+            }
+            localStorage.setItem('miscuentasclaras_data', JSON.stringify(db));
+        } catch (e) {
+            pendingChanges.push({ movimiento, account, action, isPriority, ts: Date.now() });
+            localStorage.setItem('miscuentasclaras_data', JSON.stringify(db));
+            alert('⚠️ No se pudo guardar el cambio en la nube:\n' + (e.message || e) + '\n\nSe reintentará al recuperar la conexión. Si recargas la app antes, el cambio se perderá.');
+        }
+    }
+
+    function subscribeToRealtime() {
+        try {
+            supabase.channel('miscuentasclaras_sync')
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'movimientos', filter: `user_id=eq.${currentUser.id}` }, async payload => {
+                    if ((payload.new?.priority || 0) >= DEVICE_PRIORITY || new Date(payload.new?.updated_at).getTime() > lastSyncTime) {
+                        await loadFromCloud(); renderAccounts(); renderSubAccounts(); renderHojas(); if (active) renderLedger();
+                    }
+                })
+                .subscribe(status => {
+                    if (status !== 'SUBSCRIBED') {
+                        setInterval(async () => { if (document.visibilityState === 'visible') { await loadFromCloud(); if (active) renderLedger(); } }, 30000);
+                    }
+                });
+        } catch (e) { console.warn('⚠️ Error subscribiendo:', e.message); }
+    }
+
+    async function syncPendingQueue() {
+        if (pendingChanges.length === 0 || !supabaseConnected) return;
+        for (const item of pendingChanges) await pushToCloud(item.movimiento, item.account, item.action, item.isPriority);
+        pendingChanges = []; await loadFromCloud(); renderAccounts(); renderSubAccounts(); renderHojas(); if (active) renderLedger();
+    }
+
+
+    // === UI ===
+    window.toggleTheme = () => document.body.classList.toggle('dark');
+    window.sync = () => { localStorage.setItem('miscuentasclaras_data', JSON.stringify(db)); document.getElementById('btn-export').style.display = active ? 'inline-block' : 'none'; document.getElementById('btn-respaldo').style.display = active ? 'inline-block' : 'none'; renderAccounts(); renderSubAccounts(); renderHojas(); if (active) renderLedger(); }
+
+    window.onSubSelectChange = function(val) {
+        activeSub = val || null; activeMonth = null; currentPage = 1;
+        // Mostrar/ocultar botón de renombrar subcuenta activa
+        const btnRename = document.getElementById('btn-rename-sub');
+        if (btnRename) btnRename.style.display = activeSub ? 'inline-block' : 'none';
+        renderLedger();
+        document.querySelectorAll('.sub-manage-item').forEach(el => { el.style.background = (el.dataset.sub === (activeSub || '')) ? 'rgba(232,160,32,0.15)' : ''; });
+    }
+
+    // Renombrar subcuenta activa directamente desde el selector
+    window.renameActiveSub = async function() {
+        if (!activeSub) return;
+        await renameSubaccount(activeSub);
+    }
+
+    window.toggleSubManage = function() { document.getElementById('sub-manage-panel').classList.toggle('open'); }
+
+    function renderAccounts() {
+        const bar = document.getElementById('account-bar'); bar.innerHTML = '';
+        const btnAddSub = document.getElementById('btn-add-sub');
+        if (btnAddSub) btnAddSub.style.display = active ? 'inline-block' : 'none';
+        Object.keys(db).forEach(name => {
+            const saldo = db[name].movimientos.reduce((a, b) => a + Number(b.importe), 0);
+            const btn = document.createElement('button');
+            btn.className = `acct-btn ${active === name ? 'active' : ''}`;
+            btn.innerHTML = `${name} ($${saldo.toFixed(0)}) <span class="rename-btn" onclick="event.stopPropagation(); renameAccount('${name}')">✏️</span>`;
+            btn.onclick = () => { active = name; activeSub = null; sync(); };
+            bar.appendChild(btn);
+        });
+    }
+
+    function renderSubAccounts() {
+        const row = document.getElementById('sub-selector-row');
+        const sel  = document.getElementById('sub-select');
+        const list = document.getElementById('sub-manage-list');
+        if (!active || !db[active]) { row.style.display = 'none'; return; }
+        const movs = db[active].movimientos;
+        const subs = [...new Set(movs.map(m => m.subcuenta).filter(Boolean))]
+            .sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base', numeric: true }));
+        if (subs.length === 0) { row.style.display = 'none'; return; }
+        row.style.display = 'flex';
+        sel.innerHTML = '<option value="">— Todas las subcuentas —</option>';
+        subs.forEach(sub => {
+            const saldo = movs.filter(m => m.subcuenta === sub).reduce((a, b) => a + Number(b.importe), 0);
+            const opt = document.createElement('option');
+            opt.value = sub; opt.textContent = `${sub}  ($${saldo.toFixed(0)})`;
+            if (activeSub === sub) opt.selected = true;
+            sel.appendChild(opt);
+        });
+        if (!activeSub) sel.value = '';
+        list.innerHTML = '';
+        subs.forEach(sub => {
+            const saldo = movs.filter(m => m.subcuenta === sub).reduce((a, b) => a + Number(b.importe), 0);
+            const count = movs.filter(m => m.subcuenta === sub).length;
+            const div = document.createElement('div');
+            div.className = 'sub-manage-item'; div.dataset.sub = sub;
+            div.innerHTML = `<span><strong>${sub}</strong> <small style="color:#888">${count} mov · $${saldo.toFixed(0)}</small></span>
+                <div class="sub-manage-actions">
+                    <button class="sub-manage-btn" onclick="renameSubaccount('${sub}')" title="Renombrar">✏️</button>
+                    <button class="sub-manage-btn" style="color:var(--red)" onclick="deleteSubaccount('${sub}')" title="Eliminar">🗑️</button>
+                </div>`;
+            list.appendChild(div);
+        });
+    }
+
+    const MONTH_NAMES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+
+    // Filtro Ingresos / Egresos: solo cambia la lista visible; el saldo total y los KPI no se filtran.
+    // Se conserva al cambiar de mes, de subcuenta y al recargar (localStorage).
+    window.setTipoFiltro = function(t) {
+        if (!['todos','ingresos','egresos'].includes(t)) t = 'todos';
+        tipoFiltro = t;
+        localStorage.setItem('miscuentasclaras_tipoFiltro', t);
+        currentPage = 1;
+        renderLedger();
+    }
+
+    function renderLedger() {
+        document.getElementById('summary-view').style.display = 'block';
+        document.getElementById('table-section').style.display = 'block';
+        document.getElementById('btn-del').style.display = 'inline-block';
+        if (!db[active]) return;
+        let base = [...db[active].movimientos];
+        if (activeSub) {
+            base = base.filter(m => m.subcuenta === activeSub);
+            document.getElementById('saldo-label').innerText = `SALDO SUBCUENTA: ${activeSub}`;
+        } else {
+            document.getElementById('saldo-label').innerText = 'SALDO TOTAL EN CUENTA';
+        }
+        let ing = 0, egr = 0, ping = 0, pegr = 0;
+        base.forEach(m => { if (isRealMov(m)) { if (m.importe > 0) ing += m.importe; else egr += m.importe; } else { if (m.importe > 0) ping += m.importe; else pegr += m.importe; } });
+        document.getElementById('saldo-total').innerText = `$${(ing + egr).toLocaleString(undefined, { minimumFractionDigits: 2 })}`;
+        document.getElementById('kpi-ing').innerText = `+$${ing.toLocaleString()}`;
+        document.getElementById('kpi-egr').innerText = `-$${Math.abs(egr).toLocaleString()}`;
+        document.getElementById('kpi-neto').innerText = `$${(ing + egr).toLocaleString()}`;
+        let pn = document.getElementById('planned-note');
+        if (!pn) { pn = document.createElement('div'); pn.id = 'planned-note'; pn.style.cssText = 'font-size:0.85rem;color:#888;margin-top:6px'; document.getElementById('summary-view').appendChild(pn); }
+        pn.textContent = (ping || pegr) ? `Planificado: +$${ping.toLocaleString()} / -$${Math.abs(pegr).toLocaleString()} (no afecta el saldo hasta su fecha)` : '';
+        const months = [...new Set(base.map(m => m.fecha ? m.fecha.substring(0, 7) : null).filter(Boolean))].sort().reverse();
+        const tabsEl = document.getElementById('month-tabs'); tabsEl.innerHTML = '';
+        if (months.length > 1) {
+            const allTab = document.createElement('button');
+            allTab.className = `month-tab ${activeMonth === null ? 'active' : ''}`;
+            allTab.textContent = 'Todos';
+            allTab.onclick = () => { activeMonth = null; currentPage = 1; renderLedger(); };
+            tabsEl.appendChild(allTab);
+            months.forEach(ym => {
+                const [y, mo] = ym.split('-');
+                const tab = document.createElement('button');
+                tab.className = `month-tab ${activeMonth === ym ? 'active' : ''}`;
+                tab.textContent = `${MONTH_NAMES[parseInt(mo)-1]} ${y}`;
+                tab.onclick = () => { activeMonth = ym; currentPage = 1; renderLedger(); };
+                tabsEl.appendChild(tab);
+            });
+        } else { tabsEl.innerHTML = ''; activeMonth = null; }
+        let movs = activeMonth ? base.filter(m => m.fecha && m.fecha.startsWith(activeMonth)) : base;
+        // Filtro de búsqueda
+        const searchQ = (document.getElementById('search-box')?.value || '').toLowerCase().trim();
+        if (searchQ) {
+            movs = movs.filter(m =>
+                (m.concepto || '').toLowerCase().includes(searchQ) ||
+                (m.subcuenta || '').toLowerCase().includes(searchQ) ||
+                (m.fecha || '').includes(searchQ) ||
+                String(m.importe).includes(searchQ)
+            );
+        }
+        const totalAntesTipo = movs.length;
+        // Filtro Ingresos / Egresos (Deposito = ingreso, Retiro = egreso): solo lista visible
+        if (tipoFiltro === 'ingresos') movs = movs.filter(m => Number(m.importe) > 0);
+        else if (tipoFiltro === 'egresos') movs = movs.filter(m => Number(m.importe) < 0);
+        const sk = m => m.fecha || '9999-12-31';
+        movs.sort((a, b) => sortDesc ? (sk(b) < sk(a) ? -1 : sk(b) > sk(a) ? 1 : 0) : (sk(a) < sk(b) ? -1 : sk(a) > sk(b) ? 1 : 0));
+        const total = movs.length;
+        ['todos','ingresos','egresos'].forEach(t => { const b = document.getElementById('tipo-' + t); if (b) b.classList.toggle('active', tipoFiltro === t); });
+        const countEl = document.getElementById('tipo-count');
+        if (countEl) countEl.textContent = tipoFiltro === 'todos' ? `${total} movimientos` : `${total} ${tipoFiltro === 'ingresos' ? 'ingresos' : 'egresos'} de ${totalAntesTipo} en esta vista`;
+        const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+        if (currentPage > totalPages) currentPage = totalPages;
+        const start = (currentPage - 1) * PAGE_SIZE;
+        const page = movs.slice(start, start + PAGE_SIZE);
+        const pagEl = document.getElementById('pagination');
+        if (total > PAGE_SIZE) {
+            pagEl.style.display = 'flex';
+            document.getElementById('page-info').textContent = `${currentPage} / ${totalPages}  (${total})`;
+            document.getElementById('btn-first').disabled = currentPage === 1;
+            document.getElementById('btn-prev').disabled  = currentPage === 1;
+            document.getElementById('btn-next').disabled  = currentPage === totalPages;
+            document.getElementById('btn-last').disabled  = currentPage === totalPages;
+        } else { pagEl.style.display = 'none'; }
+        const body = document.getElementById('ledger'); body.innerHTML = '';
+        page.forEach(m => {
+            const tag = m.subcuenta ? `<span class="tag-sub">${m.subcuenta}</span>` : '';
+            const tagPlan = isRealMov(m) ? '' : '<span class="tag-plan">Planificado</span>';
+            const tagIni = m.concepto === 'Saldo inicial' ? '<span class="tag-inicial">Saldo inicial</span>' : '';
+            body.innerHTML += `<tr><td style="color:#888; font-size:0.8rem">${m.fecha || 'Sin fecha'}</td><td style="font-weight:600">${tag}${tagPlan}${tagIni}${m.concepto}</td><td style="text-align:right; color:${m.importe >= 0 ? 'var(--green)' : 'var(--red)'}; font-family:monospace">$${m.importe.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td><td><span onclick="window.edit('${m.id}')" style="cursor:pointer;margin-right:8px">✏️</span><span onclick="window.deleteMovement('${m.id}')" style="cursor:pointer;color:var(--red)">🗑️</span></td></tr>`;
+        });
+    }
+
+    window.changePage = function(dir) { currentPage += dir; renderLedger(); document.getElementById('table-section').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    window.goToPage = function(target) {
+        if (target === 'last') {
+            let base = [...db[active].movimientos];
+            if (activeSub) base = base.filter(m => m.subcuenta === activeSub);
+            if (activeMonth) base = base.filter(m => m.fecha && m.fecha.startsWith(activeMonth));
+            if (tipoFiltro === 'ingresos') base = base.filter(m => Number(m.importe) > 0);
+            else if (tipoFiltro === 'egresos') base = base.filter(m => Number(m.importe) < 0);
+            currentPage = Math.max(1, Math.ceil(base.length / PAGE_SIZE));
+        } else { currentPage = target; }
+        renderLedger(); document.getElementById('table-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    // === CSV ===
+    function parseCSVLine(text, separator) {
+        const result = []; let current = ''; let inQuotes = false;
+        for (let i = 0; i < text.length; i++) {
+            const char = text[i];
+            if (char === '"') { inQuotes = !inQuotes; }
+            else if (char === separator && !inQuotes) { result.push(current); current = ''; }
+            else { current += char; }
+        }
+        result.push(current);
+        return result.map(val => val.trim().replace(/^"|"$/g, ''));
+    }
+
+    window.importCSV = async function(e) {
+        if (!active) return alert("Selecciona una categoría primero");
+        const file = e.target.files[0];
+        const subName = file.name.replace(/\.csv$/i, '').substring(0, 40);
+        if (db[active].movimientos.some(m => m.subcuenta === subName) &&
+            !confirm(`La subcuenta "${subName}" ya existe. Los movimientos del CSV se AGREGARÁN a ella.\n¿Continuar?`)) { e.target.value = ''; return; }
+        const reader = new FileReader();
+        reader.onload = async (ev) => {
+            const content = ev.target.result.replace(/^\ufeff/, "").replace(/\r/g, "");
+            const lines = content.split("\n").filter(l => l.trim() !== "");
+            if (lines.length < 2) return;
+            const separator = lines[0].includes(';') ? ';' : ',';
+            const headers = parseCSVLine(lines[0], separator).map(h => h.toLowerCase());
+            const iF = headers.findIndex(h => h.includes("date") || h.includes("fecha"));
+            const iN = headers.findIndex(h => h.includes("note") || h.includes("concepto") || h.includes("descripcion"));
+            const iInc = headers.findIndex(h => h.includes("income") || h.includes("ingreso") || h.includes("abono"));
+            const iExp = headers.findIndex(h => h.includes("expense") || h.includes("egreso") || h.includes("retiro"));
+            let count = 0, skipped = 0;
+            for (let i = 1; i < lines.length; i++) {
+                const line = lines[i].trim(); if (!line) continue;
+                const c = parseCSVLine(line, separator);
+                if (!c[iF] || !c[iN]) { skipped++; continue; }
+                let fechaRaw = c[iF], fecha = fechaRaw;
+                if (fechaRaw.includes('/')) {
+                    const parts = fechaRaw.split('/');
+                    if (parts.length === 3) fecha = `${parts[2]}-${parts[1].padStart(2,'0')}-${parts[0].padStart(2,'0')}`;
+                } else if (fechaRaw.includes('-') && !fechaRaw.substring(0,4).match(/^\d{4}$/)) {
+                    const parts = fechaRaw.split('-');
+                    if (parts.length === 3) fecha = `${parts[2]}-${parts[1].padStart(2,'0')}-${parts[0].padStart(2,'0')}`;
+                } else if (!fechaRaw.includes('-') && fechaRaw.length === 8) {
+                    fecha = `${fechaRaw.substring(0,4)}-${fechaRaw.substring(4,6)}-${fechaRaw.substring(6,8)}`;
+                }
+                let m = 0;
+                if (iInc !== -1 && iExp !== -1 && c[iInc] && c[iExp]) m = (parseFloat(c[iInc].replace(/[^0-9.-]/g, '')) || 0) - (parseFloat(c[iExp].replace(/[^0-9.-]/g, '')) || 0);
+                if (!isNaN(m) && m !== 0) {
+                    db[active].movimientos.push({ id: 'temp_' + Date.now() + '_' + i, fecha, concepto: c[iN] || "Carga CSV", importe: m, subcuenta: subName });
+                    await pushToCloud(db[active].movimientos[db[active].movimientos.length - 1], active, 'insert', IS_IPHONE);
+                    count++;
+                } else { skipped++; }
+            }
+            e.target.value = '';
+            renderSubAccounts(); sync();
+            alert(`✅ Importados: ${count} en "${subName}"\n⏭️ Saltadas: ${skipped}`);
+        };
+        reader.readAsText(file);
+    }
+
+    // === CRUD ===
+    window.save = async function() {
+        if (!active) return alert("⚠️ Primero selecciona una cuenta");
+        if (!db[active]) db[active] = { movimientos: [] };
+        const f = document.getElementById('f-fecha').value, n = document.getElementById('f-nota').value, m = parseFloat(document.getElementById('f-monto').value), id = document.getElementById('edit-id').value;
+        const plan = document.getElementById('f-plan').checked;
+        if (!n || isNaN(m)) return alert("Datos incompletos");
+        if (!f && !plan) return alert("Pon una fecha, o marca Planificado para dejarla sin fecha");
+        if (plan && f && f <= todayStr()) return alert("Un movimiento planificado debe tener fecha futura o sin fecha");
+        if (!id && !activeSub && !confirm('No hay subcuenta seleccionada: el movimiento se guardará en la cuenta, como saldo propio.\n¿Continuar?')) return;
+        const subVal = activeSub || (id && db[active].movimientos.find(x => x.id === id) ? db[active].movimientos.find(x => x.id === id).subcuenta : null);
+        if (id) {
+            const i = db[active].movimientos.findIndex(x => x.id === id);
+            if (i === -1) return alert("Movimiento no encontrado");
+            const updated = { id, fecha: f || '', concepto: n, importe: m, subcuenta: subVal };
+            db[active].movimientos[i] = updated;
+            await pushToCloud(updated, active, 'update', IS_IPHONE);
+        } else {
+            const newMov = { id: 'temp_' + Date.now(), fecha: f || '', concepto: n, importe: m, subcuenta: subVal };
+            db[active].movimientos.push(newMov);
+            await pushToCloud(newMov, active, 'insert', IS_IPHONE);
+        }
+        document.getElementById('f-nota').value = ''; document.getElementById('f-monto').value = ''; document.getElementById('edit-id').value = '';
+        document.getElementById('f-plan').checked = false; document.getElementById('f-fecha').value = '';
+        sync();
+    }
+
+    // === MODAL HELPER ===
+    let _modalResolve = null;
+    window.openModal = function(title, defaultVal = '') {
+        return new Promise(resolve => {
+            _modalResolve = resolve;
+            document.getElementById('modal-title').textContent = title;
+            const inp = document.getElementById('modal-input');
+            inp.value = defaultVal;
+            document.getElementById('modal-overlay').classList.add('open');
+            setTimeout(() => inp.focus(), 80);
+        });
+    }
+    window.modalConfirm = function() {
+        const val = document.getElementById('modal-input').value.trim();
+        document.getElementById('modal-overlay').classList.remove('open');
+        if (_modalResolve) { _modalResolve(val || null); _modalResolve = null; }
+    }
+    window.modalClose = function() {
+        document.getElementById('modal-overlay').classList.remove('open');
+        if (_modalResolve) { _modalResolve(null); _modalResolve = null; }
+    }
+    window.modalCancel = function(e) { if (e.target === document.getElementById('modal-overlay')) modalClose(); }
+
+    window.addAccount = async function() {
+        const n = await openModal('Nombre de la nueva cuenta');
+        if (!n) return;
+        if (db[n]) return alert('Ya existe una cuenta con ese nombre.');
+        const s0 = await openModal('Saldo inicial (opcional, 0 si no aplica)', '0');
+        const opening = parseFloat(String(s0 || '0').replace(',', '.')) || 0;
+        db[n] = { movimientos: [] };
+        const today = todayStr();
+        const mov = opening !== 0
+            ? { id: 'temp_' + Date.now(), fecha: today, concepto: 'Saldo inicial', importe: opening, subcuenta: null }
+            : { id: 'temp_' + Date.now(), fecha: today, concepto: '(Cuenta creada)', importe: 0, subcuenta: null };
+        db[n].movimientos.push(mov);
+        await pushToCloud(mov, n, 'insert', IS_IPHONE);
+        active = n; activeSub = null; sync();
+    }
+    window.addSubAccount = async function() {
+        if (!active) return alert('Primero selecciona una cuenta');
+        const n = await openModal('Nombre de la nueva subcuenta');
+        if (!n) return;
+        const exists = db[active].movimientos.some(m => m.subcuenta === n);
+        if (exists) return alert('Ya existe esa subcuenta.');
+        const s0 = await openModal('Saldo inicial de la subcuenta (opcional, 0 si no aplica)', '0');
+        const opening = parseFloat(String(s0 || '0').replace(',', '.')) || 0;
+        const today = todayStr();
+        const mov = opening !== 0
+            ? { id: 'temp_' + Date.now(), fecha: today, concepto: 'Saldo inicial', importe: opening, subcuenta: n }
+            : { id: 'temp_' + Date.now(), fecha: today, concepto: '(Subcuenta creada)', importe: 0, subcuenta: n };
+        db[active].movimientos.push(mov);
+        await pushToCloud(mov, active, 'insert', IS_IPHONE);
+        activeSub = n; sync();
+    }
+    window.deleteAccount = async function() {
+        if(confirm("¿Eliminar cuenta y todos sus movimientos?")) {
+            if(supabaseConnected && currentUser) {
+                const { error } = await supabase.from('movimientos').delete().eq('user_id', currentUser.id).eq('account', active);
+                if (error) return alert('⚠️ No se pudo eliminar en la nube: ' + error.message);
+            }
+            delete db[active]; active = null; activeSub = null; sync(); location.reload();
+        }
+    }
+    window.deleteMovement = async function(id) {
+        if (!confirm("¿Eliminar este movimiento?")) return;
+        if (!active || !db[active]) return;
+        const index = db[active].movimientos.findIndex(m => m.id === id);
+        if (index === -1) return;
+        if (supabaseConnected && currentUser) {
+            if (String(id).startsWith('temp_')) return alert('⚠️ Este movimiento aún no se sincroniza. Espera un momento e inténtalo de nuevo.');
+            const { error } = await supabase.from('movimientos').delete().eq('id', id);
+            if (error) return alert('⚠️ No se pudo eliminar en la nube: ' + error.message);
+        }
+        db[active].movimientos.splice(index, 1); sync();
+    }
+    window.edit = function(id) {
+        if (!active || !db[active]) return;
+        const m = db[active].movimientos.find(x => x.id === id); if (!m) return;
+        document.getElementById('f-fecha').value = m.fecha; document.getElementById('f-nota').value = m.concepto;
+        document.getElementById('f-monto').value = m.importe; document.getElementById('edit-id').value = m.id;
+        document.getElementById('f-plan').checked = !isRealMov(m);
+        window.scrollTo(0, 0);
+    }
+    window.toggleSort = function() {
+        sortDesc = !sortDesc;
+        const th = document.getElementById('th-fecha');
+        if (th) th.textContent = 'Fecha ' + (sortDesc ? '↓' : '↑');
+        currentPage = 1; renderLedger();
+    }
+    window.renameAccount = async function(oldName) {
+        if (!db[oldName]) return;
+        const newName = await openModal('Renombrar categoría', oldName);
+        if (!newName || newName === oldName) return;
+        if (db[newName]) return alert('Ya existe una categoría con ese nombre.');
+        if(supabaseConnected && currentUser) {
+            const { error } = await supabase.from('movimientos').update({ account: newName }).eq('user_id', currentUser.id).eq('account', oldName);
+            if (error) return alert('⚠️ No se pudo renombrar en la nube: ' + error.message);
+        }
+        db[newName] = db[oldName]; delete db[oldName];
+        if (active === oldName) active = newName;
+        activeSub = null; sync();
+    }
+    window.renameSubaccount = async function(oldSub) {
+        if (!active || !db[active]) return;
+        const newSub = await openModal('Renombrar subcuenta', oldSub);
+        if (!newSub || newSub === oldSub) return;
+        if (db[active].movimientos.some(m => m.subcuenta === newSub))
+            return alert(`Ya existe una subcuenta llamada "${newSub}". Elige otro nombre para no mezclar sus movimientos.`);
+        if(supabaseConnected && currentUser) {
+            const { error } = await supabase.from('movimientos').update({ subcuenta: newSub }).eq('user_id', currentUser.id).eq('account', active).eq('subcuenta', oldSub);
+            if (error) return alert('⚠️ No se pudo renombrar en la nube: ' + error.message);
+        }
+        db[active].movimientos.forEach(m => { if (m.subcuenta === oldSub) m.subcuenta = newSub; });
+        if (activeSub === oldSub) activeSub = newSub;
+        renderSubAccounts(); renderLedger();
+        localStorage.setItem('miscuentasclaras_data', JSON.stringify(db));
+    }
+    window.deleteSubaccount = async function(sub) {
+        if (!active || !db[active]) return;
+        const movs = db[active].movimientos.filter(m => m.subcuenta === sub);
+        if (!confirm(`¿Eliminar la subcuenta "${sub}" y sus ${movs.length} movimiento(s)?`)) return;
+        if (supabaseConnected && currentUser) {
+            const { error } = await supabase.from('movimientos').delete().eq('user_id', currentUser.id).eq('account', active).eq('subcuenta', sub);
+            if (error) return alert('⚠️ No se pudo eliminar en la nube: ' + error.message);
+        }
+        db[active].movimientos = db[active].movimientos.filter(m => m.subcuenta !== sub);
+        if (activeSub === sub) activeSub = null;
+        localStorage.setItem('miscuentasclaras_data', JSON.stringify(db));
+        renderSubAccounts(); renderLedger();
+    }
+
+    // === RESPALDO EXCEL (.xlsx con formato y fórmulas) ===
+    // Construye un libro con una hoja por subcuenta. Función pura: recibe ExcelJS y los datos.
+    function buildRespaldoWorkbook(ExcelJS, categoria, subcuentas, movsPorSub, fechaExport, opts = {}) {
+        // opts opcional (solo lo usa el Respaldo global): { wb, usados, prefijo } para
+        // agregar las hojas de varias categorías a UN solo libro, con nombres de hoja
+        // "Categoría - Subcuenta" sin duplicados entre categorías.
+        const wb = opts.wb || new ExcelJS.Workbook();
+        wb.creator = 'Mis Cuentas Claras';
+        const F = (o = {}) => ({ name: 'Arial', size: 10, ...o });
+        const money = '$#,##0.00;($#,##0.00);-';
+        const thin = { style: 'thin', color: { argb: 'FFBFBFBF' } };
+        const fill = c => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: c } });
+        const usados = opts.usados || new Set();
+        const sheetName = s => {
+            let n = (s || 'Sin subcuenta').replace(/[\[\]:*?\/\\]/g, '-').substring(0, 31) || 'Hoja';
+            let base = n, i = 2;
+            while (usados.has(n.toLowerCase())) n = base.substring(0, 28) + ' ' + i++;
+            usados.add(n.toLowerCase());
+            return n;
+        };
+        const toDate = f => { const [y, m, d] = String(f).split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+
+        subcuentas.forEach(sub => {
+            // Orden cronológico ascendente; estable dentro del mismo día. Omite marcadores de 0 ("Subcuenta creada").
+            const movs = (movsPorSub[sub] || [])
+                .filter(m => Number(m.importe) !== 0)
+                .map((m, i) => ({ ...m, _i: i }))
+                .sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a._i - b._i));
+            const ws = wb.addWorksheet(sheetName(opts.prefijo ? opts.prefijo(categoria, sub) : sub), { views: [{ state: 'frozen', ySplit: 4 }] });
+            ws.columns = [{ width: 12 }, { width: 40 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 17 }, { width: 12 }];
+            ws.getCell('A1').value = `Mis Cuentas Claras · Categoría ${categoria} · Subcuenta ${sub || 'Sin subcuenta'}`;
+            ws.getCell('A1').font = F({ bold: true, size: 13 });
+            ws.getCell('A2').value = `Respaldo exportado de la app el ${fechaExport} · importes en MXN`;
+            ws.getCell('A2').font = F({ italic: true, size: 9, color: { argb: 'FF666666' } });
+            const hdr = ws.getRow(4);
+            ['Fecha', 'Concepto', 'Ingreso', 'Egreso', 'Importe', 'Saldo acumulado', 'Planificado'].forEach((h, j) => {
+                const c = hdr.getCell(j + 1);
+                c.value = h; c.font = F({ bold: true, color: { argb: 'FFFFFFFF' } });
+                c.fill = fill('FF1F3864'); c.alignment = { horizontal: 'center' };
+            });
+            const r0 = 5;
+            // Detecta posibles duplicados: misma fecha, mismo concepto (sin mayúsculas/espacios) y mismo importe
+            const vistos = new Set();
+            movs.forEach((m, k) => {
+                const r = r0 + k, imp = Number(m.importe);
+                const row = ws.getRow(r);
+                row.getCell(1).value = m.fecha ? toDate(m.fecha) : null; row.getCell(1).numFmt = 'yyyy-mm-dd';
+                row.getCell(2).value = (m.concepto || '').trim();
+                row.getCell(3).value = imp > 0 ? imp : 0;
+                row.getCell(4).value = imp < 0 ? -imp : 0;
+                row.getCell(5).value = { formula: `C${r}-D${r}`, result: imp };
+                const planned = !m.fecha || m.fecha > fechaExport;
+                row.getCell(6).value = { formula: planned ? (k === 0 ? '0' : `F${r - 1}`) : (k === 0 ? `E${r}` : `F${r - 1}+E${r}`) };
+                row.getCell(7).value = planned ? 'Sí' : '';
+                for (let j = 1; j <= 7; j++) {
+                    const c = row.getCell(j);
+                    c.font = F(j === 3 || j === 4 ? { color: { argb: 'FF0000FF' } } : {});
+                    c.border = { bottom: thin };
+                    if (j >= 3 && j <= 6) c.numFmt = money;
+                }
+                const key = `${m.fecha}|${(m.concepto || '').trim().toLowerCase()}|${imp}`;
+                if (vistos.has(key)) {
+                    for (let j = 1; j <= 7; j++) row.getCell(j).fill = fill('FFFFF2CC');
+                    row.getCell(2).note = 'Posible duplicado: misma fecha, concepto e importe que otro movimiento. Verificar en la app.';
+                }
+                vistos.add(key);
+            });
+            const rl = r0 + Math.max(movs.length, 1) - 1;
+            const t = rl + 2;
+            const tot = [
+                ['Total ingresos', `SUMIFS(C${r0}:C${rl},G${r0}:G${rl},"<>Sí")`, money],
+                ['Total egresos', `SUMIFS(D${r0}:D${rl},G${r0}:G${rl},"<>Sí")`, money],
+                ['Saldo final', `C${t}-C${t + 1}`, money],
+                ['Movimientos', `COUNTA(B${r0}:B${rl})`, '0'],
+            ];
+            tot.forEach(([l, f, nf], k) => {
+                const a = ws.getCell(t + k, 2), b = ws.getCell(t + k, 3);
+                a.value = l; a.font = F({ bold: true });
+                b.value = { formula: f }; b.font = F({ bold: true }); b.numFmt = nf;
+            });
+            ws.getCell(t + 2, 2).fill = ws.getCell(t + 2, 3).fill = fill('FFE2EFDA');
+            const n = ws.getCell(t + 5, 1);
+            n.value = 'Azul = valores capturados; negro = fórmulas. Amarillo = posible duplicado a verificar.';
+            n.font = F({ italic: true, size: 9, color: { argb: 'FF666666' } });
+            if (movs.length) ws.autoFilter = `A4:G${rl}`;
+            ws.pageSetup = { orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+        });
+        return wb;
+    }
+
+    function loadExcelJS() {
+        if (window.ExcelJS) return Promise.resolve(window.ExcelJS);
+        return new Promise((res, rej) => {
+            const s = document.createElement('script');
+            s.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+            s.onload = () => res(window.ExcelJS);
+            s.onerror = () => rej(new Error('No se pudo cargar el generador de Excel. Revisa tu conexión.'));
+            document.head.appendChild(s);
+        });
+    }
+
+    window.exportRespaldo = async function() {
+        if (!active || !db[active]) return alert('Selecciona una categoría primero');
+        const movs = db[active].movimientos;
+        const subs = activeSub ? [activeSub]
+            : [...new Set(movs.map(m => m.subcuenta || ''))].sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base', numeric: true }));
+        const porSub = {};
+        subs.forEach(s => porSub[s] = movs.filter(m => (m.subcuenta || '') === s));
+        if (!subs.some(s => porSub[s].some(m => Number(m.importe) !== 0))) return alert('No hay movimientos para exportar');
+        const btn = document.getElementById('btn-respaldo');
+        const txt = btn.textContent; btn.textContent = '⏳ Generando…'; btn.disabled = true;
+        try {
+            const ExcelJS = await loadExcelJS();
+            const hoy = new Date(); const p = n => String(n).padStart(2, '0');
+            const fecha = `${hoy.getFullYear()}-${p(hoy.getMonth() + 1)}-${p(hoy.getDate())}`;
+            const wb = buildRespaldoWorkbook(ExcelJS, active, subs, porSub, fecha);
+            const buf = await wb.xlsx.writeBuffer();
+            const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+            const safe = s => s.replace(/[^\p{L}\p{N}_-]+/gu, '_');
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `MisCuentasClaras_${safe(active)}${activeSub ? '_' + safe(activeSub) : ''}_respaldo_${fecha}.xlsx`;
+            document.body.appendChild(link); link.click(); document.body.removeChild(link);
+            setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+        } catch (e) {
+            alert('⚠️ ' + (e.message || e));
+        } finally {
+            btn.textContent = txt; btn.disabled = false;
+        }
+    }
+
+    window.exportRespaldoGlobal = async function() {
+        // Respaldo global: UN solo Excel con todas las categorías, una hoja por
+        // cada par categoría/subcuenta. No depende de `active` ni de `activeSub`.
+        const categorias = Object.keys(db || {});
+        const porCat = {};
+        let hayMovs = false;
+        categorias.forEach(cat => {
+            const movs = (db[cat] && db[cat].movimientos) || [];
+            const subs = [...new Set(movs.map(m => m.subcuenta || ''))].sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base', numeric: true }));
+            const porSub = {};
+            subs.forEach(s => porSub[s] = movs.filter(m => (m.subcuenta || '') === s));
+            if (subs.some(s => porSub[s].some(m => Number(m.importe) !== 0))) hayMovs = true;
+            porCat[cat] = { subs, porSub };
+        });
+        if (!hayMovs) return alert('No hay movimientos para exportar');
+        const btn = document.getElementById('btn-respaldo-global');
+        const txt = btn ? btn.textContent : '';
+        if (btn) { btn.textContent = '⏳ Generando…'; btn.disabled = true; }
+        try {
+            const ExcelJS = await loadExcelJS();
+            const hoy = new Date(); const p = n => String(n).padStart(2, '0');
+            const fecha = `${hoy.getFullYear()}-${p(hoy.getMonth() + 1)}-${p(hoy.getDate())}`;
+            const wb = new ExcelJS.Workbook();
+            wb.creator = 'Mis Cuentas Claras';
+            const usados = new Set();
+            categorias.forEach(cat => {
+                buildRespaldoWorkbook(ExcelJS, cat, porCat[cat].subs, porCat[cat].porSub, fecha, {
+                    wb, usados,
+                    prefijo: (c, s) => `${c} - ${s || 'Sin subcuenta'}`
+                });
+            });
+            const buf = await wb.xlsx.writeBuffer();
+            const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `MisCuentasClaras_GLOBAL_respaldo_${fecha}.xlsx`;
+            document.body.appendChild(link); link.click(); document.body.removeChild(link);
+            setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+        } catch (e) {
+            alert('⚠️ ' + (e.message || e));
+        } finally {
+            if (btn) { btn.textContent = txt; btn.disabled = false; }
+        }
+    };
+    // === MIS CUENTAS CLARAS: hojas e informes ===
+    function subsOf(account) {
+        return [...new Set((db[account].movimientos || []).map(m => m.subcuenta).filter(Boolean))]
+            .sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base', numeric: true }));
+    }
+    window.selectAccount = function(name, sub) {
+        active = name; activeSub = sub || null; activeMonth = null; currentPage = 1;
+        sync();
+        document.getElementById('table-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    window.newSubFor = function(name) { active = name; activeSub = null; addSubAccount(); }
+    window.deleteAccountNamed = function(name) { active = name; deleteAccount(); }
+    window.renderHojas = function() {
+        const wrap = document.getElementById('hojas-list');
+        if (!wrap) return;
+        const names = Object.keys(db).sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base', numeric: true }));
+        let grand = 0, nSubs = 0, nMovs = 0;
+        names.forEach(n => { grand += saldoReal(db[n].movimientos); nSubs += subsOf(n).length; nMovs += db[n].movimientos.length; });
+        const gt = document.getElementById('grand-total');
+        if (gt) gt.textContent = moneyFmt(grand);
+        const gd = document.getElementById('grand-detail');
+        if (gd) gd.textContent = names.length ? `${names.length} cuenta(s) · ${nSubs} subcuenta(s) · ${nMovs} movimiento(s)` : 'Sin cuentas todavía — crea la primera con + Nueva Cuenta';
+        if (!names.length) { wrap.innerHTML = '<p class="muted">Aún no hay cuentas. Crea una con <strong>+ Nueva Cuenta</strong> y anota su saldo inicial para que cuadre con el banco.</p>'; return; }
+        wrap.innerHTML = '';
+        names.forEach(n => {
+            const movs = db[n].movimientos || [];
+            const own = saldoReal(movs.filter(m => !m.subcuenta));
+            const tot = saldoReal(movs);
+            const div = document.createElement('div');
+            div.className = 'hoja';
+            const escQ = x => String(x).replace(/'/g, "\\'");
+            const subs = subsOf(n).map(sub => {
+                const sm = movs.filter(m => m.subcuenta === sub);
+                return `<div class="sub-hoja" onclick="selectAccount('${escQ(n)}', '${escQ(sub)}')"><span class="hoja-name">↳ ${sub}</span><span class="hoja-bal">${moneyFmt(saldoReal(sm))}<small>${sm.length} mov</small></span></div>`;
+            }).join('');
+            div.innerHTML = `<div class="hoja-head" onclick="selectAccount('${escQ(n)}', null)"><span class="hoja-name">📒 ${n}</span><span class="hoja-bal">${moneyFmt(tot)}<small>consolidado · propio ${moneyFmt(own)} · ${movs.length} mov</small></span></div>${subs}<div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;"><button class="small" onclick="event.stopPropagation(); newSubFor('${escQ(n)}')">+ Nueva subcuenta</button><button class="small" onclick="event.stopPropagation(); renameAccount('${escQ(n)}')">✏️ Renombrar</button><button class="small" style="color:var(--red)" onclick="event.stopPropagation(); deleteAccountNamed('${escQ(n)}')">🗑 Eliminar</button></div>`;
+            wrap.appendChild(div);
+        });
+    }
+    function repPeriodLabel() {
+        if (repType === 'month' && repValue) { const [y, mo] = repValue.split('-'); return `${MONTH_NAMES[parseInt(mo) - 1]} ${y}`; }
+        if (repType === 'quarter' && repValue) { const [y, q] = repValue.split('-Q'); return `Trimestre ${q} de ${y}`; }
+        if (repType === 'year' && repValue) return repValue;
+        return 'Todo el tiempo';
+    }
+    function repDefaultValue() {
+        const d = new Date();
+        if (repType === 'month') return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        if (repType === 'quarter') return `${d.getFullYear()}-Q${Math.floor(d.getMonth() / 3) + 1}`;
+        if (repType === 'year') return `${d.getFullYear()}`;
+        return '';
+    }
+    function repMatches(fecha) {
+        if (repType === 'all' || !fecha) return repType === 'all';
+        if (repType === 'month') return fecha.startsWith(repValue);
+        if (repType === 'year') return fecha.startsWith(repValue);
+        if (repType === 'quarter') { const [y, q] = repValue.split('-Q'); const mo = parseInt(fecha.substring(5, 7)); return fecha.startsWith(y) && Math.floor((mo - 1) / 3) + 1 === parseInt(q); }
+        return true;
+    }
+    window.showReports = function() {
+        document.getElementById('reports-section').style.display = 'block';
+        renderReports();
+        document.getElementById('reports-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    window.shiftReport = function(dir) {
+        if (repType === 'all') return;
+        if (!repValue) repValue = repDefaultValue();
+        if (repType === 'month') { let [y, m] = repValue.split('-').map(Number); m += dir; while (m < 1) { m += 12; y--; } while (m > 12) { m -= 12; y++; } repValue = `${y}-${String(m).padStart(2, '0')}`; }
+        else if (repType === 'year') { repValue = `${parseInt(repValue) + dir}`; }
+        else if (repType === 'quarter') { let [y, q] = repValue.split('-Q').map(Number); q += dir; while (q < 1) { q += 4; y--; } while (q > 4) { q -= 4; y++; } repValue = `${y}-Q${q}`; }
+        renderReports();
+    }
+    window.renderReports = function() {
+        const sel = document.getElementById('rep-scope');
+        repType = document.getElementById('rep-type').value;
+        repValue = repType === 'all' ? '' : (repValue || repDefaultValue());
+        const cur = sel.value || repScope;
+        sel.innerHTML = '<option value="all">Todas las cuentas</option>';
+        Object.keys(db).sort((a, b) => a.localeCompare(b, 'es')).forEach(n => {
+            const o1 = document.createElement('option'); o1.value = n; o1.textContent = n + ' (consolidado)'; sel.appendChild(o1);
+            subsOf(n).forEach(sub => { const o2 = document.createElement('option'); o2.value = n + '||' + sub; o2.textContent = n + ' — ' + sub; sel.appendChild(o2); });
+        });
+        repScope = [...sel.options].some(o => o.value === cur) ? cur : 'all';
+        sel.value = repScope;
+        document.getElementById('rep-label').textContent = repPeriodLabel();
+        let movs = [];
+        if (repScope === 'all') Object.values(db).forEach(a => movs = movs.concat(a.movimientos || []));
+        else if (repScope.includes('||')) { const [a, sub] = repScope.split('||'); movs = (db[a].movimientos || []).filter(m => m.subcuenta === sub); }
+        else movs = [...(db[repScope].movimientos || [])];
+        let ing = 0, egr = 0, ping = 0, pegr = 0, pingSF = 0, pegrSF = 0, n = 0;
+        movs.forEach(m => {
+            const v = Number(m.importe || 0);
+            if (!m.fecha) { if (v > 0) pingSF += v; else pegrSF += v; return; }
+            if (!repMatches(m.fecha)) return;
+            n++;
+            if (isRealMov(m)) { if (v > 0) ing += v; else egr += v; }
+            else { if (v > 0) ping += v; else pegr += v; }
+        });
+        const bal = ing + egr;
+        document.getElementById('rep-body').innerHTML = `
+            <div class="rep-grid">
+                <div class="rep-cell"><small>INGRESOS</small><br><b style="color:var(--green)">+$${ing.toLocaleString()}</b></div>
+                <div class="rep-cell"><small>EGRESOS</small><br><b style="color:var(--red)">-$${Math.abs(egr).toLocaleString()}</b></div>
+                <div class="rep-cell"><small>INGRESOS PLANIFICADOS</small><br><b>+$${ping.toLocaleString()}</b></div>
+                <div class="rep-cell"><small>GASTOS PLANIFICADOS</small><br><b>-$${Math.abs(pegr).toLocaleString()}</b></div>
+                <div class="rep-cell"><small>INGRESOS PLANIFICADOS (SIN FECHA)</small><br><b>+$${pingSF.toLocaleString()}</b></div>
+                <div class="rep-cell"><small>GASTOS PLANIFICADOS (SIN FECHA)</small><br><b>-$${Math.abs(pegrSF).toLocaleString()}</b></div>
+            </div>
+            <div class="kv" style="margin-top:10px;"><span>Balance (realizados)</span><b>${moneyFmt(bal)}</b></div>
+            <p class="muted">${n} movimiento(s) con fecha en este periodo. El balance suma solo movimientos realizados; los planificados no afectan el saldo.</p>`;
+    }
+
+    // === Import / export JSON y Excel ===
+    window.exportJSON = function() {
+        const blob = new Blob([JSON.stringify({ app: 'Mis Cuentas Claras', exported: new Date().toISOString(), db }, null, 2)], { type: 'application/json' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        const d = new Date(); const p = x => String(x).padStart(2, '0');
+        link.download = `MisCuentasClaras_respaldo_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.json`;
+        document.body.appendChild(link); link.click(); document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+    }
+    async function replaceAll(newDb) {
+        if (supabaseConnected && currentUser) {
+            const { error } = await supabase.from('movimientos').delete().eq('user_id', currentUser.id);
+            if (error) return alert('⚠️ No se pudo borrar en la nube: ' + error.message);
+        }
+        db = {};
+        for (const [acc, data] of Object.entries(newDb)) {
+            if (!acc || !data || !Array.isArray(data.movimientos)) continue;
+            db[acc] = { movimientos: [] };
+            for (const m of data.movimientos) {
+                const mv = { id: 'temp_' + Date.now() + Math.random().toString(36).slice(2, 6), fecha: m.fecha || '', concepto: m.concepto || '', importe: Number(m.importe || 0), subcuenta: m.subcuenta || null };
+                db[acc].movimientos.push(mv);
+                await pushToCloud(mv, acc, 'insert', IS_IPHONE);
+            }
+        }
+        active = null; activeSub = null;
+        sync();
+    }
+    function parseRespaldoSheet(ws) {
+        let account = null, sub = null;
+        const a1 = ws.getCell('A1').value;
+        if (typeof a1 === 'string') {
+            const mm = a1.match(/Cuenta (.+) · Subcuenta (.+)$/);
+            if (mm) { account = mm[1].trim(); sub = mm[2].trim() === 'Sin subcuenta' ? null : mm[2].trim(); }
+        }
+        if (!account) {
+            const name = ws.name || '';
+            if (name.includes(' - ')) { const i = name.indexOf(' - '); account = name.slice(0, i).trim(); sub = name.slice(i + 3).trim() || null; }
+            else { account = name.trim() || 'Sin cuenta'; sub = null; }
+        }
+        const movs = [];
+        ws.eachRow((row, rn) => {
+            if (rn < 5) return;
+            const b = row.getCell(2).value;
+            if (b == null || String(b).trim() === '') return;
+            const label = String(b).trim();
+            if (/^(Total ingresos|Total egresos|Saldo final|Movimientos|Azul =)/.test(label)) return;
+            if (label === '(Cuenta creada)' || label === '(Subcuenta creada)') return;
+            const a = row.getCell(1).value;
+            let fecha = '';
+            if (a instanceof Date && !isNaN(a)) fecha = a.toISOString().split('T')[0];
+            else if (typeof a === 'string' && a.trim()) fecha = a.trim().slice(0, 10);
+            const ing = Number(row.getCell(3).value || 0), egr = Number(row.getCell(4).value || 0);
+            let imp = row.getCell(5).value;
+            imp = (imp && typeof imp === 'object') ? Number(imp.result || 0) : Number(imp || 0);
+            if (!imp) imp = ing - egr;
+            if (imp === 0) return;
+            movs.push({ fecha, concepto: label, importe: imp, subcuenta: sub });
+        });
+        return { account, sub, movs };
+    }
+    window.importBackupFile = async function(e) {
+        const file = e.target.files[0]; e.target.value = '';
+        if (!file) return;
+        if (!confirm('⚠️ Importar un respaldo REEMPLAZA todos los datos de Mis Cuentas Claras.\n¿Ya exportaste un respaldo primero?\n\n¿Continuar con la importación?')) return;
+        try {
+            if (/\.json$/i.test(file.name)) {
+                const data = JSON.parse(await file.text());
+                const newDb = data.db || data;
+                if (!newDb || typeof newDb !== 'object' || Array.isArray(newDb)) return alert('Archivo JSON no válido');
+                await replaceAll(newDb);
+                return alert('✅ Respaldo JSON importado');
+            }
+            const ExcelJS = await loadExcelJS();
+            const wb = new ExcelJS.Workbook();
+            await wb.xlsx.load(await file.arrayBuffer());
+            const newDb = {};
+            wb.eachSheet(ws => {
+                const { account, movs } = parseRespaldoSheet(ws);
+                if (!newDb[account]) newDb[account] = { movimientos: [] };
+                movs.forEach(m => newDb[account].movimientos.push({ fecha: m.fecha, concepto: m.concepto, importe: m.importe, subcuenta: m.subcuenta }));
+            });
+            if (!Object.keys(newDb).length) return alert('No se encontraron movimientos en el Excel');
+            await replaceAll(newDb);
+            alert('✅ Respaldo Excel importado: ' + Object.keys(newDb).length + ' cuenta(s)');
+        } catch (err) { alert('⚠️ No se pudo importar: ' + (err.message || err)); }
+    }
+    window.importSingleFile = async function(e) {
+        const file = e.target.files[0]; e.target.value = '';
+        if (!file) return;
+        if (!active) return alert('Primero selecciona la cuenta destino');
+        try {
+            const ExcelJS = await loadExcelJS();
+            const wb = new ExcelJS.Workbook();
+            await wb.xlsx.load(await file.arrayBuffer());
+            let count = 0;
+            const fresh = [];
+            wb.eachSheet(ws => {
+                const parsed = parseRespaldoSheet(ws);
+                let sub = parsed.sub;
+                if (!sub && parsed.account && parsed.account !== active) sub = parsed.account;
+                if (!db[active]) db[active] = { movimientos: [] };
+                for (const m of parsed.movs) {
+                    const mv = { id: 'temp_' + Date.now() + Math.random().toString(36).slice(2, 6), fecha: m.fecha, concepto: m.concepto, importe: m.importe, subcuenta: sub };
+                    db[active].movimientos.push(mv);
+                    fresh.push(mv);
+                    count++;
+                }
+            });
+            for (const m of fresh) await pushToCloud(m, active, 'insert', IS_IPHONE);
+            sync();
+            alert(`✅ Importados ${count} movimiento(s) a "${active}"`);
+        } catch (err) { alert('⚠️ No se pudo importar: ' + (err.message || err)); }
+    }
+
+    // === EXPORT ===
+    window.exportToExcel = function() {
+        if (!active || !db[active]) return alert("Selecciona una cuenta primero");
+        let data = db[active].movimientos;
+        if (activeSub) data = data.filter(m => m.subcuenta === activeSub);
+        if (data.length === 0) return alert("No hay datos para exportar");
+        data.sort((a,b) => sortDesc ? new Date(b.fecha) - new Date(a.fecha) : new Date(a.fecha) - new Date(b.fecha));
+        let csv = "Fecha;Concepto;Importe;Subcuenta\n";
+        data.forEach(m => {
+            const concepto = `"${(m.concepto || '').replace(/"/g, '""')}"`;
+            const subcuenta = `"${(m.subcuenta || '').replace(/"/g, '""')}"`;
+            csv += `${m.fecha};${concepto};${m.importe};${subcuenta}\n`;
+        });
+        const total = data.reduce((sum, m) => sum + m.importe, 0);
+        const ingresos = data.filter(m => m.importe > 0).reduce((sum, m) => sum + m.importe, 0);
+        const egresos = Math.abs(data.filter(m => m.importe < 0).reduce((sum, m) => sum + m.importe, 0));
+        csv += `\n;;INGRESOS;${ingresos}\n;;EGRESOS;${egresos}\n;;TOTAL;${total}\n`;
+        const blob = new Blob(["\uFEFF" + csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `MisCuentasClaras_${active}${activeSub ? '_' + activeSub : ''}_${new Date().toISOString().split('T')[0]}.csv`;
+        document.body.appendChild(link); link.click(); document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+    }
+</script>
+</body>
+</html>
