@@ -124,6 +124,16 @@
         .help-section ol, .help-section ul { padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-size: 0.83rem; line-height: 1.6; }
         .help-section p { font-size: 0.83rem; line-height: 1.6; color: #888; }
         code { background: var(--line); padding: 1px 5px; border-radius: 3px; font-size: 0.8rem; }
+        /* Menú superior de cuentas (fijo al hacer scroll) + cuentas ocultas */
+        .top-menu { position: sticky; top: 0; z-index: 200; background: var(--bg); padding: 10px 0 8px; border-bottom: 1px solid var(--line); }
+        .top-menu select { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); font-size: 1rem; font-weight: 600; cursor: pointer; box-sizing: border-box; }
+        .top-chips { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 2px; }
+        .top-chip { flex: 0 0 auto; padding: 6px 12px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); color: var(--text); cursor: pointer; white-space: nowrap; font-size: 0.85rem; font-weight: 600; }
+        .top-chip.active { background: var(--accent); color: #000; border-color: var(--accent); }
+        .top-chip.hidden-chip { opacity: 0.55; }
+        .top-menu-row { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+        .hoja.oculta { opacity: 0.6; }
+        .tag-oculta { font-size: 0.7rem; background: #888; color: #fff; padding: 2px 6px; border-radius: 4px; margin-left: 6px; font-weight: bold; }
         /* Mis Cuentas Claras: lista de hojas, subcuentas, informes */
         .hoja { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
         .hoja .hoja-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; cursor: pointer; }
@@ -193,6 +203,15 @@
             <button class="logout-btn" style="background:#3a3a60;" onclick="changePassword()" title="Cambiar contraseña">🔑</button>
             <button class="theme-btn" onclick="toggleTheme()">🌓</button>
             <button class="theme-btn" onclick="openHelp()" title="Ayuda">❓</button>
+        </div>
+    </div>
+
+    <div id="top-menu" class="top-menu">
+        <select id="top-menu-select" onchange="onTopMenuSelect(this.value)" aria-label="Ir a cuenta"></select>
+        <div class="top-chips" id="top-menu-chips"></div>
+        <div class="top-menu-row">
+            <button class="small" id="btn-show-hidden" onclick="toggleShowHidden()" title="Mostrar u ocultar las cuentas ocultas">👁 Mostrar ocultas</button>
+            <span class="muted" style="font-size:0.8rem;">Toca una cuenta para ver sus movimientos, sin recorrer la lista.</span>
         </div>
     </div>
 
@@ -389,6 +408,16 @@
         </div>
 
         <div class="help-section">
+            <h4>🔝 Menú superior y cuentas ocultas</h4>
+            <ul>
+                <li>Arriba, fijo al hacer scroll, está el menú de cuentas: elige una cuenta o subcuenta y salta directo a sus movimientos, sin recorrer la lista.</li>
+                <li>Para ocultar una cuenta que no usas, toca <strong>👁 Ocultar</strong> en su tarjeta o en su subcuenta (⚙️ Gestionar subcuentas). No se borra nada: sus movimientos siguen en la nube y en los respaldos.</li>
+                <li>Una cuenta oculta no aparece en el menú ni en la lista, y no suma en el saldo total ni en los informes.</li>
+                <li>Para verla de nuevo, toca <strong>👁 Mostrar ocultas</strong> arriba y luego <strong>👁 Mostrar</strong> en esa cuenta. Nota: lo de ocultar es una preferencia de este dispositivo, no se sincroniza como los movimientos.</li>
+            </ul>
+        </div>
+
+        <div class="help-section">
             <h4>➕ Capturar un movimiento</h4>
             <ol>
                 <li>Selecciona la <strong>Cuenta</strong> y la <strong>Subcuenta</strong></li>
@@ -479,6 +508,29 @@
     function saldoReal(movs) { return (movs || []).filter(isRealMov).reduce((a, b) => a + Number(b.importe || 0), 0); }
     const moneyFmt = n => '$' + Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     let tipoFiltro = ['todos','ingresos','egresos'].includes(localStorage.getItem('miscuentasclaras_tipoFiltro')) ? localStorage.getItem('miscuentasclaras_tipoFiltro') : 'todos';
+
+    // === Cuentas ocultas (preferencia local, documentada) ===
+    // Por qué local y no en Supabase: las cuentas no existen como registro
+    // propio en la nube. La tabla `movimientos` solo guarda movimientos
+    // (user_id, account, subcuenta, fecha, concepto, importe...); no hay
+    // tabla de cuentas ni columna "oculta", y con la clave anónima no se
+    // pueden crear tablas ni columnas. Por eso el estado "oculta" se guarda
+    // solo en este navegador (localStorage, clave miscuentasclaras_ocultas),
+    // por nombre de cuenta ("Luis") o de subcuenta ("Luis||Santander").
+    // Ocultar NUNCA borra nada: los movimientos siguen en Supabase y en
+    // los respaldos Excel/JSON (que incluyen todas las cuentas), y la
+    // cuenta vuelve a aparecer al pulsar "Mostrar ocultas" y luego 👁 Mostrar.
+    const HIDDEN_KEY = 'miscuentasclaras_ocultas';
+    const SHOW_HIDDEN_KEY = 'miscuentasclaras_mostrar_ocultas';
+    let hiddenPrefs = {};
+    try { hiddenPrefs = JSON.parse(localStorage.getItem(HIDDEN_KEY) || '{}') || {}; } catch(e) { hiddenPrefs = {}; }
+    let showHidden = localStorage.getItem(SHOW_HIDDEN_KEY) === '1';
+    function saveHiddenPrefs() { try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(hiddenPrefs)); localStorage.setItem(SHOW_HIDDEN_KEY, showHidden ? '1' : '0'); } catch(e) {} }
+    function isHiddenAccount(name) { return !!hiddenPrefs[name]; }
+    function isHiddenSub(account, sub) { return !!hiddenPrefs[account + '||' + sub]; }
+    function visibleAccounts() { return Object.keys(db).filter(n => showHidden || !isHiddenAccount(n)); }
+    function visibleSubs(account) { return subsOf(account).filter(s => showHidden || !isHiddenSub(account, s)); }
+    function visibleMovs(account) { if (!db[account]) return []; return (db[account].movimientos || []).filter(m => showHidden || (!isHiddenAccount(account) && (!m.subcuenta || !isHiddenSub(account, m.subcuenta)))); }
     const PAGE_SIZE = 25;
 
     // Cambiar contraseña desde dentro de la app
@@ -711,11 +763,79 @@
 
     window.toggleSubManage = function() { document.getElementById('sub-manage-panel').classList.toggle('open'); }
 
+    // === Menú superior de cuentas (fijo) ===
+    function renderTopMenu() {
+        const sel = document.getElementById('top-menu-select');
+        const chips = document.getElementById('top-menu-chips');
+        const btn = document.getElementById('btn-show-hidden');
+        if (!sel || !chips) return;
+        if (btn) btn.textContent = showHidden ? '🙈 Ocultar las ocultas' : '👁 Mostrar ocultas';
+        const names = Object.keys(db).sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base', numeric: true }));
+        const visible = names.filter(n => showHidden || !isHiddenAccount(n));
+        sel.innerHTML = '';
+        const optAll = document.createElement('option');
+        optAll.value = ''; optAll.textContent = '— Todas las cuentas —';
+        sel.appendChild(optAll);
+        visible.forEach(n => {
+            const g = document.createElement('optgroup');
+            g.label = (isHiddenAccount(n) ? '👁‍🗨️ Oculta: ' : '') + n;
+            const o = document.createElement('option');
+            o.value = n; o.textContent = n + ' (consolidado)';
+            if (active === n && !activeSub) o.selected = true;
+            g.appendChild(o);
+            visibleSubs(n).forEach(sub => {
+                const o2 = document.createElement('option');
+                o2.value = n + '||' + sub; o2.textContent = '↳ ' + sub + (isHiddenSub(n, sub) ? ' (oculta)' : '');
+                if (active === n && activeSub === sub) o2.selected = true;
+                g.appendChild(o2);
+            });
+            sel.appendChild(g);
+        });
+        chips.innerHTML = '';
+        visible.forEach(n => {
+            const b = document.createElement('button');
+            b.className = 'top-chip' + (active === n ? ' active' : '') + (isHiddenAccount(n) ? ' hidden-chip' : '');
+            b.textContent = (isHiddenAccount(n) ? '👁‍🗨️ ' : '') + n;
+            b.onclick = () => selectAccount(n, null);
+            chips.appendChild(b);
+        });
+    }
+    window.onTopMenuSelect = function(val) {
+        if (!val) { document.getElementById('hojas-list').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+        const parts = val.split('||');
+        selectAccount(parts[0], parts[1] || null);
+    }
+    window.toggleShowHidden = function() {
+        showHidden = !showHidden; saveHiddenPrefs();
+        renderTopMenu(); renderHojas(); renderAccounts(); renderSubAccounts(); renderReports();
+    }
+    window.toggleHideAccount = function(name) {
+        if (isHiddenAccount(name)) { delete hiddenPrefs[name]; }
+        else {
+            hiddenPrefs[name] = true;
+            if (active === name) {
+                active = null; activeSub = null;
+                const ts = document.getElementById('table-section'); if (ts) ts.style.display = 'none';
+                const sv = document.getElementById('summary-view'); if (sv) sv.style.display = 'none';
+            }
+        }
+        saveHiddenPrefs(); sync();
+    }
+    window.toggleHideSub = function(account, sub) {
+        const k = account + '||' + sub;
+        if (hiddenPrefs[k]) { delete hiddenPrefs[k]; }
+        else {
+            hiddenPrefs[k] = true;
+            if (active === account && activeSub === sub) activeSub = null;
+        }
+        saveHiddenPrefs(); sync();
+    }
+
     function renderAccounts() {
         const bar = document.getElementById('account-bar'); bar.innerHTML = '';
         const btnAddSub = document.getElementById('btn-add-sub');
         if (btnAddSub) btnAddSub.style.display = active ? 'inline-block' : 'none';
-        Object.keys(db).forEach(name => {
+        visibleAccounts().forEach(name => {
             const saldo = db[name].movimientos.reduce((a, b) => a + Number(b.importe), 0);
             const btn = document.createElement('button');
             btn.className = `acct-btn ${active === name ? 'active' : ''}`;
@@ -723,6 +843,7 @@
             btn.onclick = () => { active = name; activeSub = null; sync(); };
             bar.appendChild(btn);
         });
+        renderTopMenu();
     }
 
     function renderSubAccounts() {
@@ -730,9 +851,9 @@
         const sel  = document.getElementById('sub-select');
         const list = document.getElementById('sub-manage-list');
         if (!active || !db[active]) { row.style.display = 'none'; return; }
+        if (activeSub && isHiddenSub(active, activeSub) && !showHidden) activeSub = null;
         const movs = db[active].movimientos;
-        const subs = [...new Set(movs.map(m => m.subcuenta).filter(Boolean))]
-            .sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base', numeric: true }));
+        const subs = visibleSubs(active);
         if (subs.length === 0) { row.style.display = 'none'; return; }
         row.style.display = 'flex';
         sel.innerHTML = '<option value="">— Todas las subcuentas —</option>';
@@ -752,6 +873,7 @@
             div.className = 'sub-manage-item'; div.dataset.sub = sub;
             div.innerHTML = `<span><strong>${sub}</strong> <small style="color:#888">${count} mov · $${saldo.toFixed(0)}</small></span>
                 <div class="sub-manage-actions">
+                    <button class="sub-manage-btn" onclick="toggleHideSub('${active}', '${sub}')" title="${isHiddenSub(active, sub) ? 'Mostrar esta subcuenta' : 'Ocultar esta subcuenta'}">${isHiddenSub(active, sub) ? '👁 Mostrar' : '👁 Ocultar'}</button>
                     <button class="sub-manage-btn" onclick="renameSubaccount('${sub}')" title="Renombrar">✏️</button>
                     <button class="sub-manage-btn" style="color:var(--red)" onclick="deleteSubaccount('${sub}')" title="Eliminar">🗑️</button>
                 </div>`;
@@ -776,7 +898,9 @@
         document.getElementById('table-section').style.display = 'block';
         document.getElementById('btn-del').style.display = 'inline-block';
         if (!db[active]) return;
-        let base = [...db[active].movimientos];
+        if (isHiddenAccount(active) && !showHidden) return;
+        if (activeSub && isHiddenSub(active, activeSub) && !showHidden) activeSub = null;
+        let base = [...db[active].movimientos].filter(m => showHidden || !m.subcuenta || !isHiddenSub(active, m.subcuenta));
         if (activeSub) {
             base = base.filter(m => m.subcuenta === activeSub);
             document.getElementById('saldo-label').innerText = `SALDO SUBCUENTA: ${activeSub}`;
@@ -1273,27 +1397,27 @@
     window.renderHojas = function() {
         const wrap = document.getElementById('hojas-list');
         if (!wrap) return;
-        const names = Object.keys(db).sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base', numeric: true }));
+        const names = visibleAccounts().sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base', numeric: true }));
         let grand = 0, nSubs = 0, nMovs = 0;
-        names.forEach(n => { grand += saldoReal(db[n].movimientos); nSubs += subsOf(n).length; nMovs += db[n].movimientos.length; });
+        names.forEach(n => { grand += saldoReal(visibleMovs(n)); nSubs += visibleSubs(n).length; nMovs += visibleMovs(n).length; });
         const gt = document.getElementById('grand-total');
         if (gt) gt.textContent = moneyFmt(grand);
         const gd = document.getElementById('grand-detail');
         if (gd) gd.textContent = names.length ? `${names.length} cuenta(s) · ${nSubs} subcuenta(s) · ${nMovs} movimiento(s)` : 'Sin cuentas todavía — crea la primera con + Nueva Cuenta';
-        if (!names.length) { wrap.innerHTML = '<p class="muted">Aún no hay cuentas. Crea una con <strong>+ Nueva Cuenta</strong> y anota su saldo inicial para que cuadre con el banco.</p>'; return; }
+        if (!names.length) { wrap.innerHTML = Object.keys(db).length ? '<p class="muted">Todas las cuentas están ocultas. Toca <strong>👁 Mostrar ocultas</strong> arriba para verlas de nuevo.</p>' : '<p class="muted">Aún no hay cuentas. Crea una con <strong>+ Nueva Cuenta</strong> y anota su saldo inicial para que cuadre con el banco.</p>'; return; }
         wrap.innerHTML = '';
         names.forEach(n => {
-            const movs = db[n].movimientos || [];
+            const movs = visibleMovs(n);
             const own = saldoReal(movs.filter(m => !m.subcuenta));
             const tot = saldoReal(movs);
             const div = document.createElement('div');
-            div.className = 'hoja';
+            div.className = 'hoja' + (isHiddenAccount(n) ? ' oculta' : '');
             const escQ = x => String(x).replace(/'/g, "\\'");
-            const subs = subsOf(n).map(sub => {
+            const subs = visibleSubs(n).map(sub => {
                 const sm = movs.filter(m => m.subcuenta === sub);
-                return `<div class="sub-hoja" onclick="selectAccount('${escQ(n)}', '${escQ(sub)}')"><span class="hoja-name">↳ ${sub}</span><span class="hoja-bal">${moneyFmt(saldoReal(sm))}<small>${sm.length} mov</small></span></div>`;
+                return `<div class="sub-hoja" onclick="selectAccount('${escQ(n)}', '${escQ(sub)}')"><span class="hoja-name">↳ ${sub}${isHiddenSub(n, sub) ? '<span class="tag-oculta">Oculta</span>' : ''}</span><span class="hoja-bal">${moneyFmt(saldoReal(sm))}<small>${sm.length} mov</small></span></div><button class="small" style="margin:4px 0 4px 22px;" onclick="event.stopPropagation(); toggleHideSub('${escQ(n)}', '${escQ(sub)}')">${isHiddenSub(n, sub) ? '👁 Mostrar' : '👁 Ocultar'}</button>`;
             }).join('');
-            div.innerHTML = `<div class="hoja-head" onclick="selectAccount('${escQ(n)}', null)"><span class="hoja-name">📒 ${n}</span><span class="hoja-bal">${moneyFmt(tot)}<small>consolidado · propio ${moneyFmt(own)} · ${movs.length} mov</small></span></div>${subs}<div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;"><button class="small" onclick="event.stopPropagation(); newSubFor('${escQ(n)}')">+ Nueva subcuenta</button><button class="small" onclick="event.stopPropagation(); renameAccount('${escQ(n)}')">✏️ Renombrar</button><button class="small" style="color:var(--red)" onclick="event.stopPropagation(); deleteAccountNamed('${escQ(n)}')">🗑 Eliminar</button></div>`;
+            div.innerHTML = `<div class="hoja-head" onclick="selectAccount('${escQ(n)}', null)"><span class="hoja-name">📒 ${n}${isHiddenAccount(n) ? '<span class="tag-oculta">Oculta</span>' : ''}</span><span class="hoja-bal">${moneyFmt(tot)}<small>consolidado · propio ${moneyFmt(own)} · ${movs.length} mov</small></span></div>${subs}<div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;"><button class="small" onclick="event.stopPropagation(); newSubFor('${escQ(n)}')">+ Nueva subcuenta</button><button class="small" onclick="event.stopPropagation(); renameAccount('${escQ(n)}')">✏️ Renombrar</button><button class="small" onclick="event.stopPropagation(); toggleHideAccount('${escQ(n)}')">${isHiddenAccount(n) ? '👁 Mostrar' : '👁 Ocultar'}</button><button class="small" style="color:var(--red)" onclick="event.stopPropagation(); deleteAccountNamed('${escQ(n)}')">🗑 Eliminar</button></div>`;
             wrap.appendChild(div);
         });
     }
@@ -1336,17 +1460,17 @@
         repValue = repType === 'all' ? '' : (repValue || repDefaultValue());
         const cur = sel.value || repScope;
         sel.innerHTML = '<option value="all">Todas las cuentas</option>';
-        Object.keys(db).sort((a, b) => a.localeCompare(b, 'es')).forEach(n => {
+        visibleAccounts().sort((a, b) => a.localeCompare(b, 'es')).forEach(n => {
             const o1 = document.createElement('option'); o1.value = n; o1.textContent = n + ' (consolidado)'; sel.appendChild(o1);
-            subsOf(n).forEach(sub => { const o2 = document.createElement('option'); o2.value = n + '||' + sub; o2.textContent = n + ' — ' + sub; sel.appendChild(o2); });
+            visibleSubs(n).forEach(sub => { const o2 = document.createElement('option'); o2.value = n + '||' + sub; o2.textContent = n + ' — ' + sub; sel.appendChild(o2); });
         });
         repScope = [...sel.options].some(o => o.value === cur) ? cur : 'all';
         sel.value = repScope;
         document.getElementById('rep-label').textContent = repPeriodLabel();
         let movs = [];
-        if (repScope === 'all') Object.values(db).forEach(a => movs = movs.concat(a.movimientos || []));
+        if (repScope === 'all') visibleAccounts().forEach(n => movs = movs.concat(visibleMovs(n)));
         else if (repScope.includes('||')) { const [a, sub] = repScope.split('||'); movs = (db[a].movimientos || []).filter(m => m.subcuenta === sub); }
-        else movs = [...(db[repScope].movimientos || [])];
+        else movs = [...visibleMovs(repScope)];
         let ing = 0, egr = 0, ping = 0, pegr = 0, pingSF = 0, pegrSF = 0, n = 0;
         movs.forEach(m => {
             const v = Number(m.importe || 0);
